@@ -1,0 +1,75 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>首页 · 二手交易</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="m">
+
+<div class="phone">
+
+  <!-- 顶部搜索 -->
+  <div class="topbar">
+    <div class="searchbar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A5A5B8" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+      </svg>
+      <input id="kw" placeholder="搜教材、电子设备、自行车…">
+      <button class="clear" id="clearKw" type="button">✕</button>
+    </div>
+  </div>
+
+  <div class="scroll"><!-- 8 大类 -->
+  <div class="chips" id="chips"></div>
+
+  <!-- 排序与价格筛选 -->
+  <div class="filters">
+    <button class="filter-btn active" data-sort="NEWEST">最新</button>
+    <button class="filter-btn" data-sort="HOT">最火</button>
+    <button class="filter-btn" data-sort="PRICE_ASC">价格 ↑</button>
+    <button class="filter-btn" data-sort="PRICE_DESC">价格 ↓</button>
+    <div class="price-range">
+      <input id="minPrice" type="number" placeholder="最低">
+      <span>—</span>
+      <input id="maxPrice" type="number" placeholder="最高">
+    </div>
+  </div>
+
+  <!-- 商品列表 -->
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">
+    <div class="ico">🔍</div>
+    <p>没有找到相关商品</p>
+    <span>换个关键词或分类试试</span>
+    <button class="btn" id="resetEmpty" type="button">清空筛选</button>
+  </div>
+
+</div>  <!-- 底部 Tab -->
+  <nav class="tabbar">
+    <a href="home.html" class="active">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5.5 9.5V20h13V9.5"></path></svg>
+      首页
+    </a>
+    <a href="my.html">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8 12 3.5 20.5 8 12 12.5z"></path><path d="M3.5 8v8L12 20.5 20.5 16V8"></path><path d="M12 12.5v8"></path></svg>
+      我的商品
+    </a>
+    <a href="order.html">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"></rect><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"></path></svg>
+      订单
+    </a>
+    <a href="login.html">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"></circle><path d="M4.8 20.5c0-3.6 3.2-5.8 7.2-5.8s7.2 2.2 7.2 5.8"></path></svg>
+      我的
+    </a>
+  </nav>
+
+</div>
+
+<script src="js/mock.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>
+

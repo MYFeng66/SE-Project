@@ -1,0 +1,37 @@
+@startuml 图6_订单状态图
+title 二手交易系统 订单状态图
+skinparam shadowing false
+skinparam nodesep 45
+skinparam ranksep 60
+skinparam dpi 110
+
+state "待付款" as UNPAID
+state "已付款/待发货" as PAID
+state "已发货" as SHIPPED
+state "已完成" as FINISHED
+state "待评价" as TOREVIEW
+state "已评价" as REVIEWED
+state "已取消" as CANCELLED
+state "退款中" as REFUNDING
+state "已退款" as REFUNDED
+
+' ===== 主链（纵向）=====
+[*] -down-> UNPAID : 卖家确认预约
+UNPAID -down-> PAID : 支付成功
+PAID -down-> SHIPPED : 确认交易并发货
+SHIPPED -down-> FINISHED : 确认收货 / 满 1 天自动
+FINISHED -down-> TOREVIEW : 评价入口开放
+TOREVIEW -down-> REVIEWED : 提交评价
+REVIEWED -down-> [*]
+
+' ===== 取消支线（左）=====
+UNPAID -left-> CANCELLED : 取消 / 商品下架 / 超时
+CANCELLED -down-> [*]
+
+' ===== 退款支线（右）=====
+PAID -right-> REFUNDING : 申请退款（未发货）
+SHIPPED -right-> REFUNDING : 退货后退款（已发货）
+REFUNDING -down-> REFUNDED : 卖家同意 / 客服裁决同意
+REFUNDING -up-> PAID : 卖家不同意，维持原单
+REFUNDED -down-> [*]
+@enduml

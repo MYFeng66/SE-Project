@@ -1,0 +1,49 @@
+@startuml 图4B_用例图_管理端
+title 二手交易系统 用例图（管理端）
+left to right direction
+skinparam shadowing false
+skinparam nodesep 20
+skinparam ranksep 35
+skinparam dpi 110
+
+actor "管理员" as AD
+actor "客服" as CS
+
+rectangle "二手交易系统 · 管理端" {
+  package "M2 商品" {
+    usecase "审核商品" as A01
+    usecase "下架 / 删除商品" as A02
+  }
+  package "M4 交易" {
+    usecase "查看订单" as A03
+    usecase "处理退款" as A04
+  }
+  package "M6 治理" {
+    usecase "违规处理（封号）" as A05
+    usecase "审核解封申诉" as A06
+    usecase "处理举报" as A07
+    usecase "回复用户请求" as A08
+  }
+  package "M7 支撑" {
+    usecase "查看平台统计" as A09
+    usecase "查询操作日志" as A10
+  }
+}
+
+AD --> A01
+AD --> A02
+AD --> A03
+AD --> A04
+AD --> A05
+AD --> A06
+AD --> A07
+AD --> A09
+AD --> A10
+
+CS --> A03
+CS --> A04
+CS --> A08
+
+A04 .> A03 : <<include>>
+A05 .> A07 : <<extend>> 举报成立时封号
+@enduml

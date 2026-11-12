@@ -1,0 +1,35 @@
+@startuml 图3_系统部署图
+title 二手交易系统 部署图
+skinparam shadowing false
+skinparam nodesep 35
+skinparam ranksep 55
+skinparam dpi 110
+
+node "买家 / 卖家 / 客服浏览器" as C1
+node "管理员浏览器" as C2
+node "压测客户端\nJMeter（50 并发）" as JM
+
+node "Web 服务器\nNginx + 前端静态资源" as WEB {
+  artifact "四端前端\n（买家 / 卖家 / 客服 / 管理）" as FE
+}
+
+node "应用服务器\nSpring Boot 单体应用" as APP {
+  component "Controller 层\n（6 个 Controller）" as CT
+  component "Service 层\nM1~M7" as SV
+  component "Repository 层\nEntity + Repository" as RP
+}
+
+database "MySQL 8.0\n商品 / 订单 / 用户 / 日志" as DB
+node "Redis\n验证码 / 会话 / 热点缓存" as REDIS
+node "对象存储\n商品图片" as OSS
+
+C1 ..> WEB : HTTPS
+C2 ..> WEB : HTTPS
+JM ..> WEB : HTTP 压测流量
+WEB --> APP : 反向代理
+CT --> SV
+SV --> RP
+RP --> DB : JDBC 连接池
+SV --> REDIS : 验证码 / 缓存
+SV --> OSS : 图片读写
+@enduml

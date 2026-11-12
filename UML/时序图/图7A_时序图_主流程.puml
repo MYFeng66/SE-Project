@@ -1,0 +1,43 @@
+@startuml 图7A_时序图_主流程
+title 二手交易系统 时序图（主流程：预约 → 确认 → 支付 → 完成）
+skinparam shadowing false
+skinparam dpi 110
+autonumber
+
+actor 买家 as B
+participant "商品详情页" as UI
+participant "预约服务" as RS
+participant "商品服务" as PS
+participant "订单服务" as OS
+participant "通知服务" as NS
+actor 卖家 as S
+
+== 预约 ==
+B -> UI : 点击"我要预约"
+UI -> PS : 查商品状态
+PS --> UI : 已发布
+UI -> RS : createReservation
+RS -> RS : 唯一性校验通过
+RS --> UI : 预约成功
+RS -> NS : 通知卖家
+UI --> B : 显示"已预约"
+
+== 确认 ==
+S -> RS : confirm(reservationId)
+RS -> PS : 复核商品仍已发布
+RS -> OS : createUnpaidOrder
+OS --> RS : orderNo
+RS -> NS : 通知买家
+RS --> S : 确认成功
+
+== 支付 ==
+B -> OS : 点击付款，选"成功"
+OS -> OS : 幂等校验 requestId
+OS --> B : 支付成功
+OS -> NS : 通知卖家可发货
+
+== 完成 ==
+S -> OS : 确认交易并发货
+B -> OS : 确认收货（或满 1 天自动）
+OS -> NS : 通知买家可评价
+@enduml

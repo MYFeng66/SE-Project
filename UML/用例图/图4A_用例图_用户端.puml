@@ -1,0 +1,83 @@
+@startuml 图4A_用例图_用户端
+title 二手交易系统 用例图（用户端）
+left to right direction
+skinparam shadowing false
+skinparam nodesep 20
+skinparam ranksep 35
+skinparam dpi 110
+
+actor "游客" as G
+actor "用户\n（买家 / 卖家）" as U
+
+rectangle "二手交易系统 · 用户端" {
+  package "M1 账号" {
+    usecase "注册账号" as UC01
+    usecase "登录" as UC02
+    usecase "提交解封申诉" as UC03
+  }
+  package "M2 商品" {
+    usecase "搜索 / 筛选商品" as UC04
+    usecase "浏览商品详情" as UC05
+    usecase "管理商品草稿" as UC06
+    usecase "提交商品审核" as UC07
+    usecase "修改已发布商品" as UC08
+    usecase "设置售罄" as UC09
+  }
+  package "M3 预约" {
+    usecase "发起预约" as UC10
+    usecase "取消预约" as UC11
+    usecase "查看意向买家" as UC12
+    usecase "确认预约" as UC13
+  }
+  package "M4 交易" {
+    usecase "加入购物车" as UC14
+    usecase "下单" as UC15
+    usecase "模拟支付" as UC16
+    usecase "查看订单" as UC17
+    usecase "发货" as UC18
+    usecase "确认收货" as UC19
+    usecase "申请退款" as UC20
+  }
+  package "M5 评价" {
+    usecase "评价卖家" as UC21
+    usecase "回评 / 追评" as UC22
+  }
+  package "M6 治理" {
+    usecase "提交举报" as UC23
+  }
+  package "M7 支撑" {
+    usecase "查看我的统计" as UC24
+  }
+}
+
+G --> UC01
+G --> UC02
+U --> UC02
+U --> UC03
+U --> UC04
+U --> UC05
+U --> UC06
+U --> UC07
+U --> UC08
+U --> UC09
+U --> UC10
+U --> UC11
+U --> UC12
+U --> UC13
+U --> UC14
+U --> UC15
+U --> UC17
+U --> UC18
+U --> UC19
+U --> UC20
+U --> UC21
+U --> UC22
+U --> UC23
+U --> UC24
+
+UC07 .> UC06 : <<include>>
+UC08 .> UC07 : <<include>>
+UC10 .> UC05 : <<include>>
+UC15 .> UC16 : <<include>>
+UC21 .> UC19 : <<include>>
+@enduml

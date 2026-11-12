@@ -1,0 +1,281 @@
+﻿@startuml 图1_系统类图
+title 二手交易系统 类图
+skinparam nodesep 30
+skinparam ranksep 55
+skinparam dpi 110
+
+class User {
+  - userId: Long
+  - phone: String
+  - passwordHash: String
+  - passwordSalt: String
+  - nickname: String
+  - role: Role
+  - accountStatus: AccountStatus
+  + verifyPassword(pwd: String): boolean
+  + isBanned(): boolean
+}
+
+class VerifyCode {
+  - phone: String
+  - code: String
+  - expireTime: DateTime
+  - used: boolean
+  + verify(input: String): boolean
+}
+
+class Appeal {
+  - userId: Long
+  - reason: String
+  - status: String
+  - auditResult: String
+}
+
+class Product {
+  - sellerId: Long
+  - title: String
+  - description: String
+  - price: BigDecimal
+  - category: Category
+  - status: ProductStatus
+  - rejectReason: String
+  - deleted: boolean
+  + submitForAudit(): void
+  + changeStatus(to: ProductStatus): void
+  + markSoldOut(): void
+  + takeOffline(): void
+  + canBeReserved(): boolean
+  + canBeOrdered(): boolean
+}
+
+class ProductImage {
+  - productId: Long
+  - url: String
+  - sortNo: int
+}
+
+class AuditRecord {
+  - productId: Long
+  - adminId: Long
+  - result: String
+  - reason: String
+  - auditTime: DateTime
+}
+
+class ProductStatusChange {
+  - productId: Long
+  - fromStatus: ProductStatus
+  - toStatus: ProductStatus
+  - operatorId: Long
+  - changeTime: DateTime
+}
+
+class Reservation {
+  - productId: Long
+  - buyerId: Long
+  - status: ReservationStatus
+  - createTime: DateTime
+  - cancelTime: DateTime
+  - orderId: Long
+  + cancel(byUserId: Long): void
+  + confirm(): void
+}
+
+class Order {
+  - orderNo: String
+  - buyerId: Long
+  - sellerId: Long
+  - totalAmount: BigDecimal
+  - status: OrderStatus
+  - receiverName: String
+  - receiverAddress: String
+  - requestId: String
+  + paySuccess(): void
+  + ship(): void
+  + confirmReceive(): void
+  + autoFinish(): void
+  + refunding(): void
+  + cancel(reason: String): void
+}
+
+class OrderItem {
+  - orderId: Long
+  - productId: Long
+  - price: BigDecimal
+  - quantity: int
+}
+
+class CartItem {
+  - buyerId: Long
+  - productId: Long
+  - quantity: int
+}
+
+class Payment {
+  - orderId: Long
+  - result: String
+  - payTime: DateTime
+}
+
+class RefundRequest {
+  - orderId: Long
+  - buyerId: Long
+  - stage: String
+  - sellerAgree: boolean
+  - handlerId: Long
+  - handleResult: String
+  + sellerApprove(): void
+  + escalateToService(): void
+  + judgeByAdmin(adminId: Long, agree: boolean): void
+}
+
+class Review {
+  - orderId: Long
+  - buyerId: Long
+  - sellerId: Long
+  - rating: int
+  - content: String
+  - images: String
+  - appendContent: String
+  - deleted: boolean
+  + append(text: String): void
+  + logicDelete(): void
+}
+
+class ReviewReply {
+  - reviewId: Long
+  - sellerId: Long
+  - content: String
+}
+
+class Report {
+  - reporterId: Long
+  - targetType: String
+  - targetId: Long
+  - reason: String
+  - status: ReportStatus
+  - handleResult: String
+}
+
+class Ticket {
+  - userId: Long
+  - content: String
+  - handlerId: Long
+  - forwardToAdmin: boolean
+}
+
+class Notification {
+  - receiverId: Long
+  - type: String
+  - content: String
+  - readFlag: boolean
+}
+
+class OperationLog {
+  - operatorId: Long
+  - operatorRole: Role
+  - operateType: String
+  - targetId: Long
+  - operateTime: DateTime
+}
+
+enum Role {
+  USER
+  CUSTOMER_SERVICE
+  ADMIN
+}
+
+enum AccountStatus {
+  NORMAL
+  BANNED
+}
+
+enum Category {
+  TEXTBOOK
+  ELECTRONICS
+  DAILY_GOODS
+  BIKE
+  CLOTHING
+  SPORTS
+  INSTRUMENT
+  OTHER
+}
+
+enum ProductStatus {
+  DRAFT
+  PENDING
+  PUBLISHED
+  SOLD_OUT
+  OFFLINE
+  DELETED
+}
+
+enum ReservationStatus {
+  WAITING
+  CONFIRMED
+  CANCELLED
+  CLOSED
+}
+
+enum OrderStatus {
+  UNPAID
+  PAID
+  SHIPPED
+  FINISHED
+  TO_REVIEW
+  REVIEWED
+  CANCELLED
+  REFUNDING
+  REFUNDED
+}
+
+enum ReportStatus {
+  PENDING
+  HANDLED
+  REJECTED
+}
+
+' ===== 主干（竖轴）：User → Product → Reservation → Order → Review =====
+User "1" -down-> "*" Product : 发布 >
+Product "1" -down-> "*" Reservation : 被预约 >
+Reservation "0..1" -down-> "1" Order : 确认生成 >
+Order "1" -down-> "0..1" Review : 对应 >
+
+' ===== M1 账号：上方与左侧卫星 =====
+User -up-> Role
+User -up-> VerifyCode
+User -left-> AccountStatus
+User "1" -left-> "*" Appeal : 申诉 >
+
+' ===== M6 治理：左侧一列 =====
+User "1" -left-> "*" Report : 举报 >
+User "1" -left-> "*" Ticket : 提交 >
+Report -left-> ReportStatus
+Ticket -[hidden]up- Report
+
+' ===== M7 支撑：右上 =====
+User "1" -up-> "*" Notification : 接收 >
+User "1" -up-> "*" OperationLog : 产生 >
+
+' ===== M2 商品：右侧卫星 =====
+Product "1" -up-> "*" ProductImage
+Product "1" -right-> "*" AuditRecord
+Product "1" -right-> "*" ProductStatusChange
+Product -up-> Category
+Product -right-> ProductStatus
+
+' ===== M3 预约：右侧 =====
+Reservation -right-> ReservationStatus
+Product "1" -right-> "*" CartItem : 加购 >
+
+' ===== M4 交易：右侧 =====
+Order "1" -right-> "0..1" Payment
+Order "1" -right-> "*" RefundRequest
+Order -right-> OrderStatus
+Order "1" -right-> "1..*" OrderItem
+
+' ===== M5 评价：下方 =====
+Review -right-> ReviewReply
+ReviewReply -[hidden]up- Review
+@enduml
+

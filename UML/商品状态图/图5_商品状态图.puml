@@ -1,0 +1,40 @@
+﻿@startuml 图5_商品状态图
+title 二手交易系统 商品状态图
+skinparam shadowing false
+skinparam nodesep 50
+skinparam ranksep 70
+skinparam dpi 110
+
+state "草稿" as DRAFT
+state "待审核" as PENDING
+state "已发布" as PUBLISHED
+state "已售罄" as SOLDOUT
+state "已下架" as OFFLINE
+state "已删除" as DELETED
+
+' ===== 主链 =====
+[*] -right-> DRAFT : 卖家新建
+DRAFT -right-> PENDING : 提交审核
+PENDING -right-> PUBLISHED : 审核通过
+
+' ===== 已发布的两个分支 =====
+PUBLISHED -up-> SOLDOUT : 置售罄
+PUBLISHED -down-> OFFLINE : 下架
+
+' ===== 回流待审核（均需重审）=====
+PENDING -left-> DRAFT : 驳回（填原因）
+PUBLISHED -left-> PENDING : 改内容需重审
+SOLDOUT -left-> PENDING : 重新上架
+OFFLINE -left-> PENDING : 重新上架
+
+' ===== 误判恢复 =====
+OFFLINE -up-> PUBLISHED : 恢复（管理员）
+
+' ===== 删除终态 =====
+PUBLISHED -right-> DELETED : 违规删除
+SOLDOUT -right-> DELETED : 违规删除
+DELETED -down-> [*]
+
+' 图内不画说明框，操作人/级联/省略说明见本文档 §三 / §四
+@enduml
+

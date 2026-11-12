@@ -1,0 +1,36 @@
+﻿@startuml 图7B_时序图_异常分支
+title 二手交易系统 时序图（异常与边界：4 个分支）
+skinparam shadowing false
+skinparam dpi 110
+autonumber
+
+actor 买家 as B
+participant "商品详情页" as UI
+participant "预约服务" as RS
+participant "商品服务" as PS
+participant "订单服务" as OS
+actor 卖家 as S
+
+== 分支 1：商品不可预约 ==
+B -> UI : 点击"我要预约"
+UI -> PS : 查商品状态
+PS --> UI : 已售罄 / 已下架 / 不存在
+UI --> B : 提示"已售罄"或"没有该商品"
+
+== 分支 2：重复预约 ==
+B -> UI : 点击"我要预约"
+UI -> RS : createReservation
+RS -> RS : 查 (buyerId, productId) 已有有效预约
+RS --> UI : 拒绝
+UI --> B : 提示"您已预约过该商品"
+
+== 分支 3：卖家确认时商品状态已变 ==
+S -> RS : confirm(reservationId)
+RS -> PS : 复核商品状态
+PS --> RS : 已下架 / 已售罄
+RS --> S : 拒绝确认，不生成订单
+
+== 分支 4：支付失败 ==
+B -> OS : 点击付款，选"失败"
+OS --> B : 提示失败，订单仍为待付款
+@enduml
