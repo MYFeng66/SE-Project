@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品详情 · 二手交易</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="m">
+
+<div class="phone">
+
+  <!-- 顶部返回 -->
+  <div class="detail-head">
+    <button class="icon-btn" id="back" type="button" aria-label="返回">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+    </button>
+    <div class="title-line" id="headTitle">商品详情</div>
+  </div>
+
+  <div class="scroll">
+
+    <!-- 图片轮播 -->
+    <div class="gallery" id="gallery">
+      <div class="slide" id="slideMain">📘</div>
+      <div class="dots">
+        <i class="on"></i><i></i><i></i>
+      </div>
+    </div>
+
+    <!-- 价格与标题 -->
+    <div class="price-block">
+      <div class="price-row">
+        <span class="price"><small>¥</small><span id="price">0</span></span>
+        <span class="price-origin" id="priceOrigin"></span>
+        <span class="badge" id="statusBadge" style="margin-left:auto"></span>
+      </div>
+      <div class="title-block" id="title">—</div>
+      <div class="meta-row">
+        <span id="category">—</span>
+        <span>·</span>
+        <span id="views">—</span>
+        <span>·</span>
+        <span id="publishTime">刚刚发布</span>
+      </div>
+    </div>
+
+    <!-- 不可预约时的提示 -->
+    <div class="notice gray" id="notice" style="display:none"></div>
+
+    <!-- 卖家 -->
+    <div class="panel">
+      <div class="seller">
+        <div class="avatar" id="sellerAvatar">李</div>
+        <div class="info">
+          <div class="name" id="sellerName">—</div>
+          <div class="sub" id="sellerSub">在校学生 · 已实名</div>
+        </div>
+        <button class="link-btn" type="button" id="contactBtn">联系卖家</button>
+      </div>
+    </div>
+
+    <!-- 商品信息 -->
+    <div class="panel">
+      <div class="panel-row"><span>交易方式</span><b>校内自提 / 当面交易</b></div>
+      <div class="panel-row"><span>所在位置</span><b>校内 · 东区</b></div>
+      <div class="panel-row"><span>预约规则</span><b>每人限约 1 次，卖家确认后生成订单</b></div>
+    </div>
+
+    <!-- 详情描述 -->
+    <div class="panel">
+      <div class="panel-row" style="margin-bottom:8px"><b>商品描述</b></div>
+      <div style="font-size:14px;color:var(--c-text-2);line-height:1.75" id="desc">
+        自用，成色良好，无笔记无破损。可小刀，非诚勿扰。需要可私聊看细节图。
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 底部操作栏 -->
+  <div class="actionbar">
+    <div class="left">
+      <button type="button" id="btnFav">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.6-7-9.4A4 4 0 0 1 12 7a4 4 0 0 1 7 3.6C19 15.4 12 20 12 20z"></path></svg>
+        收藏
+      </button>
+      <button type="button" id="btnReport">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"></path><circle cx="12" cy="18.5" r="1.2" fill="currentColor" stroke="none"></circle></svg>
+        举报
+      </button>
+    </div>
+    <div class="main">
+      <button class="btn" id="btnReserve" type="button">我要预约</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 预约确认 / 举报 弹窗 -->
+<div class="mask" id="mask">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script src="js/mock.js"></script>
+<script src="js/product.js"></script>
+</body>
+</html>

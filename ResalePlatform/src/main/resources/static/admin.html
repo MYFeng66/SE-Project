@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>后台工作台 · 二手交易</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="d">
+
+<div class="shell">
+
+  <!-- 侧边栏（按角色渲染） -->
+  <aside class="side">
+    <div class="logo">
+      <i>二</i>
+      <div><b>二手交易后台</b><span id="roleText">管理员</span></div>
+    </div>
+    <nav class="side-nav" id="sideNav"></nav>
+    <div class="side-foot">
+      当前角色：<span id="roleName">管理员</span><br>
+      无权限的菜单与按钮不会出现
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar-d">
+      <h2 id="pageTitle">商品审核</h2>
+      <span class="role" id="roleBadge">管理员</span>
+      <div class="spacer"></div>
+      <span style="font-size:13px;color:var(--c-text-3)" id="todayInfo">—</span>
+      <div class="avatar-s" id="userAv">管</div>
+    </div>
+
+    <div class="content" id="content"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+
+<script src="js/mock.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

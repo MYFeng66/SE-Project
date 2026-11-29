@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>评价 · 二手交易</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="m">
+
+<div class="phone">
+
+  <div class="detail-head">
+    <button class="icon-btn" id="back" type="button" aria-label="返回">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+    </button>
+    <div class="title-line">评价卖家</div>
+  </div>
+
+  <div class="scroll">
+
+    <!-- 商品卡 -->
+    <div class="list" style="padding-bottom:0">
+      <div class="row-card">
+        <div class="cart-row">
+          <div class="row-thumb" style="width:64px;height:64px;font-size:26px" id="pThumb">🎸</div>
+          <div class="cart-info">
+            <div class="row-title" id="pTitle">尤克里里 23 寸 学生入门款</div>
+            <div class="row-sub"><span>卖家 阿哲</span><span id="oNoText">订单 O20261022003</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 评分 -->
+    <div class="form-panel" style="margin-top:10px">
+      <div class="field-block">
+        <label>本次交易体验 <span class="req">*</span></label>
+        <div class="stars" id="stars">
+          <button type="button" data-v="1">★</button>
+          <button type="button" data-v="2">★</button>
+          <button type="button" data-v="3">★</button>
+          <button type="button" data-v="4">★</button>
+          <button type="button" data-v="5">★</button>
+        </div>
+        <div class="rate-text" id="rateText">点击星星打分</div>
+      </div>
+
+      <div class="field-block">
+        <label>评价内容 <span class="req">*</span></label>
+        <textarea class="textarea-area" id="content" maxlength="200" placeholder="说说商品成色、卖家态度、面交体验…"></textarea>
+        <div class="sub"><span id="cCount">0</span>/200</div>
+        <div class="field-error" id="errContent">请填写评价内容</div>
+      </div>
+
+      <div class="field-block">
+        <label>上传图片（选填）</label>
+        <div class="uploader" id="uploader">
+          <div class="up-cell" id="addImg"><span class="plus">+</span><span>添加图片</span></div>
+        </div>
+        <div class="sub">评价不可修改，但可以追评、可以删除</div>
+      </div>
+    </div>
+
+    <!-- 已评价示例 -->
+    <div class="list" id="mine">
+      <div class="review-item">
+        <div class="review-head">
+          <div class="av">李</div>
+          <div class="name">我</div>
+          <div class="time">2026-10-23 10:20</div>
+        </div>
+        <div class="review-stars">★★★★★</div>
+        <div class="review-body">琴很新，卖家还送了备用弦，面交很顺利，推荐！</div>
+        <div class="review-imgs"><div>🎸</div><div>🎵</div></div>
+        <div class="reply"><b>卖家回评：</b>谢谢支持，有问题随时找我～</div>
+        <div class="appended"><b style="color:var(--c-text-2)">追评（10-25）：</b>用了两周，音色依然很稳。</div>
+        <div class="row-actions">
+          <button class="btn-s" data-append="1">追评</button>
+          <button class="btn-s" data-delreview="1">删除</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="height:16px"></div>
+  </div>
+
+  <div class="foot-actions">
+    <button class="btn btn-ghost" id="btnReport" type="button">举报卖家</button>
+    <button class="btn" id="btnSubmit" type="button">提交评价</button>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+
+<script src="js/mock.js"></script>
+<script src="js/review.js"></script>
+</body>
+</html>

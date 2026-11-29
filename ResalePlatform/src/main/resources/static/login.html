@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 / 注册 · 二手交易系统</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="m">
+
+<div class="phone">
+  <div class="page">
+
+    <!-- 品牌区 -->
+    <div class="brand">
+      <div class="brand-mark">二</div>
+      <h1>二手交易</h1>
+      <p>校园闲置，一键买卖</p>
+    </div>
+
+    <!-- 登录方式切换 -->
+    <div class="segmented" id="segmented">
+      <button class="active" data-mode="password">密码登录</button>
+      <button data-mode="code">验证码登录</button>
+    </div>
+
+    <!-- 手机号 -->
+    <div class="field">
+      <label for="phone">手机号</label>
+      <div class="control">
+        <input id="phone" type="tel" inputmode="numeric" maxlength="11" placeholder="请输入 11 位手机号">
+      </div>
+      <div class="hint" id="phoneHint">请输入正确的 11 位手机号</div>
+    </div>
+
+    <!-- 密码 -->
+    <div class="field" id="pwdField">
+      <label for="password">密码</label>
+      <div class="control">
+        <input id="password" type="password" placeholder="请输入密码">
+      </div>
+      <div class="hint" id="pwdHint">密码不能少于 6 位</div>
+    </div>
+
+    <!-- 验证码 -->
+    <div class="field" id="codeField" style="display:none">
+      <label for="code">验证码</label>
+      <div class="control">
+        <input id="code" type="tel" inputmode="numeric" maxlength="6" placeholder="6 位验证码">
+        <button class="btn-code" id="btnCode" type="button">获取验证码</button>
+      </div>
+      <div class="hint" id="codeHint">验证码不正确或已过期</div>
+      <!-- 验证码直返展示区（REQ-003） -->
+      <div class="code-box" id="codeBox">
+        演示环境未真实发送短信，本次验证码为<b id="codeValue">------</b>
+      </div>
+    </div>
+
+    <!-- 邀请码（选填，REQ-040） -->
+    <button class="invite-toggle" id="inviteToggle" type="button">有邀请码？<span>点击填写</span></button>
+    <div class="field" id="inviteField" style="display:none">
+      <label for="invite">邀请码（选填，用于开通客服 / 管理员账号）</label>
+      <div class="control">
+        <input id="invite" type="text" placeholder="如 K7F2M9QX，不填则为普通用户">
+      </div>
+    </div>
+
+    <!-- 主操作 -->
+    <button class="btn" id="btnLogin">登 录</button>
+
+    <div class="foot-link">
+      还没有账号？<a href="#" id="toRegister">立即注册</a>
+    </div>
+
+    <!-- 演示辅助（仅原型保留；截图时加 #clean 隐藏） -->
+    <div class="demo-bar">
+      <b>演示账号</b>（密码均为 123456）
+      <div class="row">
+        <span>用户 13800008888</span><span>客服 13800000001</span>
+        <span>管理员 13800000000</span><span>封禁 13800000003</span>
+      </div>
+      <div class="row">
+        <a data-fill="13800008888">填入用户</a>
+        <a data-fill="13800000001">填入客服</a>
+        <a data-fill="13800000000">填入管理员</a>
+        <a data-fill="13800000003">填入封禁</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 登录成功 / 注册引导弹窗 -->
+<div class="mask" id="mask">
+  <div class="modal">
+    <h3 id="modalTitle">登录成功</h3>
+    <p id="modalText">正在进入系统…</p>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="modalCancel">取消</button>
+      <button class="btn" id="modalOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/mock.js"></script>
+<script src="js/login.js"></script>
+</body>
+</html>
+
