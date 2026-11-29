@@ -60,7 +60,7 @@
     }
     showHint(el.hintPhone, false);
 
-    const res = await mock.sendCode(phone);
+    const res = await api.sendCode(phone);
     if (res.code !== 0) { toast(res.message); return; }
 
     // 直返展示（REQ-003）
@@ -113,7 +113,7 @@
     el.btnLogin.disabled = true;
     el.btnLogin.textContent = '登录中…';
 
-    const res = await mock.login(payload);
+    const res = await api.login(payload);
 
     el.btnLogin.disabled = false;
     el.btnLogin.textContent = '登 录';
@@ -147,10 +147,11 @@
     });
   });
 
-  /* ---------- 注册入口（演示提示） ---------- */
+  /* ---------- 注册入口：跳到独立注册页 ---------- */
   $('toRegister').addEventListener('click', (e) => {
     e.preventDefault();
-    toast('（演示）注册流程复用本表单：手机号 + 验证码 + 密码 + 可选邀请码');
+    const phone = el.phone.value.trim();
+    location.href = 'register.html' + (phone ? '?phone=' + encodeURIComponent(phone) : '');
   });
 
   /* ---------- 输入即清错误 ---------- */
@@ -163,4 +164,16 @@
     el.phone.value = '13800008888';
     setTimeout(() => el.btnCode.click(), 200);
   }
+  /* ---------- 从注册页跳回：预填手机号 + 提示 ---------- */
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const phone = q.get('phone');
+    if (phone) {
+      el.phone.value = phone;
+      el.password.focus();
+    }
+    if (q.get('registered') === '1') {
+      toast('注册成功，请使用新账号登录');
+    }
+  })();
 })();

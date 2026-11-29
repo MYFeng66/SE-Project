@@ -1,3 +1,6 @@
+server:
+  port: 9178
+
 spring:
   application:
     name: ResalePlatform
@@ -13,10 +16,11 @@ spring:
     url: jdbc:mysql://localhost:3306/resale_platform?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
     username: root
     password: 123456
-    type: com.com.alibaba.druid.pool.DruidDataSource
+    type: com.alibaba.druid.pool.DruidDataSource
 
-mybatis:
+mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.se.project.resaleplatform.entity
   configuration:
     map-underscore-to-camel-case: true
+

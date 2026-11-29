@@ -1,0 +1,318 @@
+/* ==========================================================
+   api.js —— 真实接口层（替代 mock.js）
+   浏览器 → nginx :80 → /api/* 剥掉前缀 → Spring Boot :8080
+   统一返回 { code, message, data }：code === 0 表示成功
+   ========================================================== */
+(function (global) {
+  'use strict';
+
+  const BASE = '/api';
+
+  function token() {
+    return localStorage.getItem('token') || '';
+  }
+
+  function setSession(d) {
+    if (d && d.token) localStorage.setItem('token', d.token);
+    if (d && d.role) localStorage.setItem('role', d.role);
+    if (d && d.nickname) localStorage.setItem('nickname', d.nickname);
+  }
+
+  function clearSession() {
+    ['token', 'role', 'nickname'].forEach((k) => localStorage.removeItem(k));
+  }
+
+  async function request(method, path, body, extraHeaders) {
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, extraHeaders || {});
+    const t = token();
+    if (t) headers.Authorization = 'Bearer ' + t;
+
+    let res;
+    try {
+      res = await fetch(BASE + path, {
+        method,
+        headers,
+        body: body === undefined || body === null ? undefined : JSON.stringify(body),
+      });
+    } catch (e) {
+      return { code: -1, message: '网络异常，请确认后端已启动', data: null };
+    }
+
+    if (res.status === 401) {
+      clearSession();
+    }
+
+    let json = null;
+    try {
+      json = await res.json();
+    } catch (e) {
+      return { code: res.status, message: '服务返回异常（HTTP ' + res.status + '）', data: null };
+    }
+
+    // 后端统一体：{ success, errMessage, data, total }
+    if (json && typeof json.success === 'boolean') {
+      return {
+        code: json.success ? 0 : res.status === 200 ? 400 : res.status,
+        message: json.success ? 'ok' : json.errMessage || '请求失败',
+        data: json.data,
+        total: json.total === undefined ? null : json.total,
+      };
+    }
+    return { code: 500, message: '响应格式不正确', data: null };
+  }
+
+  const get = (p) => request('GET', p);
+  const post = (p, b) => request('POST', p, b === undefined ? {} : b);
+  const put = (p, b) => request('PUT', p, b === undefined ? {} : b);
+  const del = (p, b) => request('DELETE', p, b);
+  const qs = (o) => {
+    const parts = [];
+    Object.keys(o || {}).forEach((k) => {
+      if (o[k] !== undefined && o[k] !== null && o[k] !== '') {
+        parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(o[k]));
+      }
+    });
+    return parts.length ? '?' + parts.join('&') : '';
+  };
+
+  /* ---------- 展示文案（非数据，前端固定） ---------- */
+  const api = {
+    ORDER_TEXT: {
+      UNPAID: '待付款', PAID: '已付款 / 待发货', SHIPPED: '已发货', FINISHED: '已完成',
+      TO_REVIEW: '待评价', REVIEWED: '已评价', CANCELLED: '已取消',
+      REFUNDING: '退款中', REFUNDED: '已退款',
+    },
+    ORDER_TIP: {
+      UNPAID: '请在订单有效期内完成付款，超时订单将自动取消',
+      PAID: '已通知卖家发货，请耐心等待',
+      SHIPPED: '卖家已发货，收到后请确认收货',
+      FINISHED: '交易已完成，欢迎评价卖家',
+      REFUNDING: '退款申请处理中，卖家或客服会尽快响应',
+      REFUNDED: '退款已完成，金额原路返回',
+      CANCELLED: '订单已取消，商品已恢复可售',
+    },
+    STATUS_TEXT: {
+      DRAFT: '草稿', PENDING: '待审核', PUBLISHED: '已发布',
+      SOLD_OUT: '已售罄', OFFLINE: '已下架', DELETED: '已删除',
+    },
+    categories: {
+      TEXTBOOK: '教材教辅', ELECTRONICS: '电子设备', DAILY_GOODS: '生活用品',
+      BIKE: '自行车与代步', CLOTHING: '衣物鞋帽', SPORTS: '运动器材',
+      INSTRUMENT: '乐器', OTHER: '其他',
+    },
+    session: { token, clear: clearSession },
+  };
+
+  /* ---------- 登录注册 ---------- */
+  api.sendCode = (phone) => post('/auth/code?phone=' + encodeURIComponent(phone));
+
+  api.register = (form) => post('/auth/register', form);
+
+  api.login = async (form) => {
+    const r = await post('/auth/login', form);
+    if (r.code === 0) setSession(r.data);
+    return r;
+  };
+
+  api.logout = async () => {
+    const r = await post('/auth/logout');
+    clearSession();
+    return r;
+  };
+
+  api.me = () => get('/auth/me');
+
+  /* ---------- 商品 ---------- */
+  api.listProducts = async (q) => {
+    q = q || {};
+    const r = await get('/products' + qs({
+      keyword: q.keyword, category: q.category, minPrice: q.minPrice, maxPrice: q.maxPrice,
+      sort: q.sort, page: q.page, size: q.size,
+    }));
+    if (r.code !== 0) return r;
+    const list = (r.data || []).map((p) => ({
+      id: p.productId, title: p.title, price: p.price, category: p.category,
+      cover: p.cover, views: p.viewCount || 0, status: 'PUBLISHED', seller: p.sellerNickname,
+    }));
+    return { code: 0, message: 'ok', data: { list, total: r.total } };
+  };
+
+  api.getProduct = async (id) => {
+    const r = await get('/products/' + id);
+    if (r.code !== 0) return r;
+    const p = r.data;
+    return {
+      code: 0, message: 'ok',
+      data: {
+        id: p.productId, title: p.title, price: p.price, description: p.description,
+        category: p.category, categoryText: api.categories[p.category],
+        cover: p.cover, images: p.images || [], views: p.viewCount || 0,
+        status: p.status, canBeReserved: p.canBeReserved, seller: p.sellerNickname,
+      },
+    };
+  };
+
+  api.createReservation = (productId) => post('/reservations', { productId });
+
+  api.report = (targetType, targetId, reason) => post('/reports', { targetType, targetId, reason });
+
+  api.saveProductDraft = (data) => post('/products', data);
+
+  // 先创建（草稿）再提交审核
+  api.submitProduct = async (data) => {
+    const created = await post('/products', data);
+    if (created.code !== 0) return created;
+    const id = created.data.productId;
+    const submitted = await post('/products/' + id + '/submit');
+    if (submitted.code !== 0) return submitted;
+    return { code: 0, message: 'ok', data: { productId: id, status: 'PENDING' } };
+  };
+
+  api.updateProduct = (id, data) => put('/products/' + id, data);
+
+  api.myProducts = (status) => get('/my/products' + qs({ status }));
+
+  api.listMyProducts = (status) => api.myProducts(status);
+
+  api.setProductStatus = (id, action) => post('/products/' + id + '/' + action);
+
+  api.deleteProduct = (id) => del('/products/' + id);
+
+  /* ---------- 预约 ---------- */
+  api.listReceivedReservations = async () => {
+    const r = await get('/reservations/received');
+    if (r.code !== 0) return r;
+    const list = (r.data || []).map((x) => ({
+      id: x.reservationId,
+      productId: x.productId,
+      productTitle: x.title,
+      buyer: x.buyerNickname,
+      time: (x.createTime || '').replace('T', ' ').slice(0, 16),
+      status: x.status,
+    }));
+    return { code: 0, message: 'ok', data: { list } };
+  };
+
+  api.listMyReservations = (status) => get('/reservations/mine' + qs({ status }));
+
+  api.confirmReservation = (id) => post('/reservations/' + id + '/confirm');
+
+  api.rejectReservation = (id, reason) => post('/reservations/' + id + '/reject', { reason });
+
+  api.cancelReservation = (id) => del('/reservations/' + id);
+
+  /* ---------- 购物车 ---------- */
+  api.listCart = () => get('/cart');
+
+  api.addCart = (productId, quantity) => post('/cart', { productId, quantity: quantity || 1 });
+
+  api.updateCart = (id, quantity) => put('/cart/' + id, { quantity });
+
+  api.removeCart = (id) => del('/cart/' + id);
+
+  /* ---------- 订单 ---------- */
+  api.listOrders = async (status, view) => {
+    const r = await get('/orders' + qs({ status, view: view || 'buyer' }));
+    if (r.code !== 0) return r;
+    const list = (r.data || []).map((o) => ({
+      orderNo: o.orderNo,
+      title: o.title,
+      price: o.totalAmount,
+      cover: o.cover,
+      status: o.status,
+      createTime: (o.createTime || '').replace('T', ' ').slice(0, 16),
+    }));
+    return { code: 0, message: 'ok', data: { list, total: r.total } };
+  };
+
+  api.getOrder = (no) => get('/orders/' + no);
+
+  api.payOrder = (no, mockResult, requestId) =>
+    request('POST', '/orders/' + no + '/pay', { mockResult }, { 'X-Request-Id': requestId });
+
+  api.cancelOrder = (no, reason) => post('/orders/' + no + '/cancel', { reason });
+
+  api.shipOrder = (no) => post('/orders/' + no + '/ship');
+
+  api.receiveOrder = (no) => post('/orders/' + no + '/receive');
+
+  api.applyRefund = (no, reason) => post('/orders/' + no + '/refund', { reason });
+
+  api.agreeRefund = (id) => post('/refunds/' + id + '/agree');
+
+  api.rejectRefund = (id) => post('/refunds/' + id + '/reject');
+
+  /* ---------- 评价 ---------- */
+  api.listReviews = (sellerId) => get('/reviews' + qs({ sellerId }));
+
+  api.createReview = (d) => post('/reviews', d);
+
+  api.appendReview = (id, content) => post('/reviews/' + id + '/append', { content });
+
+  api.replyReview = (id, content) => post('/reviews/' + id + '/reply', { content });
+
+  api.deleteReview = (id) => del('/reviews/' + id);
+
+  /* ---------- 管理端 / 客服 ---------- */
+  api.adminStats = async () => {
+    const r = await get('/admin/stats');
+    if (r.code !== 0) return r;
+    return { code: 0, message: 'ok', data: r.data };
+  };
+
+  api.pendingProducts = async (status) => {
+    const r = await get('/admin/products' + qs({ status: status || 'PENDING' }));
+    if (r.code !== 0) return r;
+    const list = (r.data || []).map((p) => ({
+      id: p.productId, title: p.title, price: p.price,
+      seller: p.sellerNickname, time: p.submitTime, category: p.category,
+    }));
+    return { code: 0, message: 'ok', data: { list } };
+  };
+
+  api.auditProduct = (id, action, reason) =>
+    action === 'approve'
+      ? post('/admin/products/' + id + '/approve')
+      : post('/admin/products/' + id + '/reject', { reason });
+
+  api.adminUsers = (keyword, role) => get('/admin/users' + qs({ keyword, role }));
+
+  api.banUser = (id, reason) => post('/admin/users/' + id + '/ban', { reason });
+
+  api.unbanUser = (id) => post('/admin/users/' + id + '/unban');
+
+  api.appeals = (status) => get('/admin/appeals' + qs({ status }));
+
+  api.auditAppeal = (id, agree, remark) => post('/admin/appeals/' + id + '/audit', { agree, remark });
+
+  api.invites = () => get('/admin/invites');
+
+  api.createInvite = (role, expireHours) => post('/admin/invites', { role, expireHours });
+
+  api.adminReports = (status) => get('/admin/reports' + qs({ status }));
+
+  api.handleReport = (id, result) => post('/admin/reports/' + id + '/handle', { result });
+
+  api.rejectReport = (id, remark) => post('/admin/reports/' + id + '/reject', { remark });
+
+  api.adminLogs = (type) => get('/admin/logs' + qs({ type }));
+
+  api.tickets = async (status) => {
+    const r = await get('/cs/tickets' + qs({ status }));
+    if (r.code !== 0) return r;
+    const list = (r.data || []).map((t) => ({
+      id: t.ticketId, user: t.userId, content: t.title,
+      status: t.status === 'PENDING' ? '待处理' : t.status === 'PROCESSING' ? '处理中' : '已处理',
+      time: (t.createTime || '').replace('T', ' ').slice(0, 16),
+    }));
+    return { code: 0, message: 'ok', data: { list } };
+  };
+
+  api.replyTicket = (id, content) => post('/cs/tickets/' + id + '/reply', { content });
+
+  api.forwardTicket = (id, remark) => post('/cs/tickets/' + id + '/forward', { remark });
+
+  api.sellerStats = () => get('/stats/seller');
+
+  global.api = api;
+})(window);

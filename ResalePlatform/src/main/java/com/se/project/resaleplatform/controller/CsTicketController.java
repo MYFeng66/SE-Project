@@ -1,0 +1,34 @@
+package com.se.project.resaleplatform.controller;
+
+import com.se.project.resaleplatform.dto.Result;
+import com.se.project.resaleplatform.service.ICsTicketService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+/** 客服工作台（M6）：工单处理 */
+@RestController
+@RequestMapping("/cs/tickets")
+public class CsTicketController {
+
+    private final ICsTicketService ticketService;
+
+    public CsTicketController(ICsTicketService ticketService) {
+        this.ticketService = ticketService;
+    }
+
+    @GetMapping
+    public Result list(@RequestParam(required = false) String status) {
+        return ticketService.list(status);
+    }
+
+    @PostMapping("/{id}/reply")
+    public Result reply(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        return ticketService.reply(id, body.get("content"));
+    }
+
+    @PostMapping("/{id}/forward")
+    public Result forward(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
+        return ticketService.forward(id, body == null ? null : body.get("remark"));
+    }
+}

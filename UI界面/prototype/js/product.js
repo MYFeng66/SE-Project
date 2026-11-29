@@ -3,7 +3,7 @@
    覆盖需求：REQ-014 发起预约 / REQ-016 重复预约拦截 / REQ-018 售罄与不存在
              REQ-013 售罄不可买 / REQ-035 待审核不可预约 / REQ-039 举报
    ========================================================== */
-(function () {
+(async function () {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
@@ -127,7 +127,7 @@
     $('mCancel').onclick = closeModal;
     $('mOk').onclick = async () => {
       closeModal();
-      const res = await mock.createReservation(id);
+      const res = await api.createReservation(id);
       if (res.code !== 0) {
         toast(res.message);
         if (res.code === 40901) {   // 重复预约：按钮直接变已预约
@@ -162,7 +162,7 @@
     $('mCancel').onclick = closeModal;
     document.querySelectorAll('#reasons .sheet-item').forEach((n) => {
       n.onclick = async () => {
-        const res = await mock.report('PRODUCT', id, n.dataset.r);
+        const res = await api.report('PRODUCT', id, n.dataset.r);
         closeModal();
         toast(res.code === 0 ? '举报已提交，管理员会尽快处理' : res.message);
       };
@@ -175,7 +175,7 @@
   el.back.addEventListener('click', () => history.length > 1 ? history.back() : (location.href = 'home.html'));
 
   /* ---------- 启动 ---------- */
-  const res = mock.getProduct(id);
+  const res = await api.getProduct(id);
   if (res.code === 40402) {
     renderMissing();
     toast('没有该商品');
