@@ -6,7 +6,17 @@ spring:
       host: 127.0.0.1
       port: 6379
       database: 3
+      timeout: 3s
+      connect-timeout: 3s
   datasource:
-    url: jdbc:mysql://localhost:3306/resale_platform
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/resale_platform?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
     username: root
     password: 123456
+    type: com.com.alibaba.druid.pool.DruidDataSource
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.se.project.resaleplatform.entity
+  configuration:
+    map-underscore-to-camel-case: true

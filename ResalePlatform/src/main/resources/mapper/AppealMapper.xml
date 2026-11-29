@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.se.project.resaleplatform.mapper.AppealMapper">
+
+    <!-- 通用查询映射结果 -->
+    <resultMap id="BaseResultMap" type="com.se.project.resaleplatform.entity.Appeal">
+        <id column="id" property="id" />
+        <result column="user_id" property="userId" />
+        <result column="reason" property="reason" />
+        <result column="status" property="status" />
+        <result column="audit_result" property="auditResult" />
+        <result column="auditor_id" property="auditorId" />
+        <result column="audit_time" property="auditTime" />
+        <result column="create_time" property="createTime" />
+    </resultMap>
+
+    <!-- 通用查询结果列 -->
+    <sql id="Base_Column_List">
+        id, user_id, reason, status, audit_result, auditor_id, audit_time, create_time
+    </sql>
+
+</mapper>

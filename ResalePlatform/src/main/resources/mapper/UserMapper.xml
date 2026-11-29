@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.se.project.resaleplatform.mapper.UserMapper">
+
+    <!-- 通用查询映射结果 -->
+    <resultMap id="BaseResultMap" type="com.se.project.resaleplatform.entity.User">
+        <id column="id" property="id" />
+        <result column="phone" property="phone" />
+        <result column="password_hash" property="passwordHash" />
+        <result column="password_salt" property="passwordSalt" />
+        <result column="nickname" property="nickname" />
+        <result column="avatar_url" property="avatarUrl" />
+        <result column="role" property="role" />
+        <result column="account_status" property="accountStatus" />
+        <result column="ban_reason" property="banReason" />
+        <result column="banned_at" property="bannedAt" />
+        <result column="last_login_at" property="lastLoginAt" />
+        <result column="create_time" property="createTime" />
+        <result column="update_time" property="updateTime" />
+    </resultMap>
+
+    <!-- 通用查询结果列 -->
+    <sql id="Base_Column_List">
+        id, phone, password_hash, password_salt, nickname, avatar_url, role, account_status, ban_reason, banned_at, last_login_at, create_time, update_time
+    </sql>
+
+</mapper>

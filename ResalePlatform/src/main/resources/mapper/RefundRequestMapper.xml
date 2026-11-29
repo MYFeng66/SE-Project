@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.se.project.resaleplatform.mapper.RefundRequestMapper">
+
+    <!-- 通用查询映射结果 -->
+    <resultMap id="BaseResultMap" type="com.se.project.resaleplatform.entity.RefundRequest">
+        <id column="id" property="id" />
+        <result column="order_id" property="orderId" />
+        <result column="buyer_id" property="buyerId" />
+        <result column="reason" property="reason" />
+        <result column="stage" property="stage" />
+        <result column="seller_agree" property="sellerAgree" />
+        <result column="handler_id" property="handlerId" />
+        <result column="handle_result" property="handleResult" />
+        <result column="ticket_id" property="ticketId" />
+        <result column="create_time" property="createTime" />
+        <result column="handle_time" property="handleTime" />
+    </resultMap>
+
+    <!-- 通用查询结果列 -->
+    <sql id="Base_Column_List">
+        id, order_id, buyer_id, reason, stage, seller_agree, handler_id, handle_result, ticket_id, create_time, handle_time
+    </sql>
+
+</mapper>
