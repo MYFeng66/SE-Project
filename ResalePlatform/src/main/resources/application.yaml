@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: ResalePlatform
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      database: 3
+  datasource:
+    url: jdbc:mysql://localhost:3306/resale_platform
+    username: root
+    password: 123456

@@ -1,7 +1,53 @@
-chatDraft.md
-模板/
-*.zip
+# ================= 笔记库（Obsidian）无关内容 =================
 .obsidian/
+.trash/
+模板/
 图库/
 Excalidraw/
+chatDraft.md
+
+# ================= 实验提交物 =================
+# 实验报告只交 PDF/zip 归档，md 与中间产物不入库
 实验报告/
+*.zip
+
+# ================= 后端工程（ResalePlatform）构建产物 =================
+**/target/
+**/build/
+out/
+*.class
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
+
+# ================= IDE / 编辑器 =================
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# ================= 本地配置与密钥（不入库） =================
+*.env
+.env
+application-local.yaml
+application-local.yml
+application-secret.yaml
+application-secret.yml
+
+# ================= 运行期产物 =================
+*.log
+logs/
+nohup.out
+
+# ================= 系统与临时文件 =================
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*~
+~$*
