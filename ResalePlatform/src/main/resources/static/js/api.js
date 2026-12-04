@@ -49,6 +49,16 @@
       return { code: res.status, message: '服务返回异常（HTTP ' + res.status + '）', data: null };
     }
 
+    // 登录态失效：清 token 并回登录页（不再静默失败）
+    if (json && json.success === false && typeof json.errMessage === 'string'
+        && /请先登录|登录已过期|登录凭证无效|无权访问/.test(json.errMessage)) {
+      clearSession();
+      if (!/login\.html/.test(location.pathname)) {
+        const back = location.pathname.replace(/^\//, '') + location.search;
+        location.replace('/login.html?next=' + encodeURIComponent(back));
+      }
+    }
+
     // 后端统一体：{ success, errMessage, data, total }
     if (json && typeof json.success === 'boolean') {
       return {
@@ -65,12 +75,15 @@
   const post = (p, b) => request('POST', p, b === undefined ? {} : b);
   const put = (p, b) => request('PUT', p, b === undefined ? {} : b);
   const del = (p, b) => request('DELETE', p, b);
+  // 过滤空值与非有限数字（页面初始的 NaN 会污染查询串）
   const qs = (o) => {
     const parts = [];
     Object.keys(o || {}).forEach((k) => {
-      if (o[k] !== undefined && o[k] !== null && o[k] !== '') {
-        parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(o[k]));
-      }
+      const v = o[k];
+      if (v === undefined || v === null || v === '') return;
+      if (typeof v === 'number' && !Number.isFinite(v)) return;
+      if (typeof v === 'string' && (v === 'NaN' || v === 'undefined')) return;
+      parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(v));
     });
     return parts.length ? '?' + parts.join('&') : '';
   };
@@ -122,17 +135,105 @@
 
   api.me = () => get('/auth/me');
 
+  // 修改个人资料，契约：POST /auth/profile { nickname, avatarUrl }
+  api.updateProfile = (data) => post('/auth/profile', data);
+
+  // 图片/头像上传，契约：POST /upload/image?type=product|avatar|review（multipart）→ data.url
+  api.uploadImage = async (file, type) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    let raw;
+    try {
+      raw = await fetch(BASE + '/upload/image' + (type ? '?type=' + encodeURIComponent(type) : ''), {
+        method: 'POST',
+        headers: token() ? { Authorization: 'Bearer ' + token() } : {},
+        body: fd,
+      });
+    } catch (e) {
+      return { code: -1, message: '网络异常，上传失败', data: null };
+    }
+    let json = null;
+    try { json = await raw.json(); } catch (e) { /* ignore */ }
+    if (!raw.ok || !json || !json.success) {
+      const msg = (json && json.errMessage) || ('上传失败（HTTP ' + raw.status + '）');
+      return { code: raw.status || -1, message: msg, data: null };
+    }
+    return { code: 0, message: 'ok', data: json.data };
+  };
+
+  /* ---------- 收藏（后端接口）
+     后端契约：
+       GET    /products/favorite        → data: [{productId,title,price,category,cover,viewCount,status}]
+       POST   /products/favorite/{id}   → 收藏
+       DELETE /products/favorite/{id}   → 取消收藏
+  ---------- */
+  const favCard = (p) => ({
+    id: p.productId, title: p.title, price: p.price, category: p.category,
+    categoryText: api.categories[p.category] || '其他',
+    cover: p.cover, views: p.viewCount || 0, status: p.status || 'PUBLISHED',
+    createTime: p.createTime,
+  });
+
+  api.fav = {
+    _ids: null,      // Set<string>：已收藏商品 id（页面渲染爱心时同步读取）
+    _loading: null,
+    // 预加载已收藏 id 集合；未登录时静默为空集合，不请求后端
+    load() {
+      if (!token()) { this._ids = new Set(); return Promise.resolve(this._ids); }
+      if (this._ids) return Promise.resolve(this._ids);
+      if (this._loading) return this._loading;
+      this._loading = (async () => {
+        const r = await get('/products/favorite');
+        const ids = new Set();
+        if (r.code === 0) (r.data || []).forEach((p) => ids.add(String(p.productId)));
+        this._ids = ids;
+        this._loading = null;
+        return ids;
+      })();
+      return this._loading;
+    },
+    has(id) { return !!(this._ids && this._ids.has(String(id))); },
+    async list() {
+      const r = await get('/products/favorite');
+      if (r.code !== 0) return r;
+      return { code: 0, message: 'ok', data: (r.data || []).map(favCard) };
+    },
+    // 返回 { code, message, on }，on 为操作后的收藏状态
+    async toggle(id) {
+      const key = String(id);
+      const wasOn = this.has(key);
+      const r = wasOn ? await del('/products/favorite/' + key) : await post('/products/favorite/' + key);
+      if (r.code === 0) {
+        this._ids = this._ids || new Set();
+        if (wasOn) this._ids.delete(key); else this._ids.add(key);
+      }
+      return { code: r.code, message: r.message, on: !wasOn };
+    },
+    async remove(id) {
+      const key = String(id);
+      const r = await del('/products/favorite/' + key);
+      if (r.code === 0 && this._ids) this._ids.delete(key);
+      return r;
+    },
+  };
+
   /* ---------- 商品 ---------- */
   api.listProducts = async (q) => {
     q = q || {};
-    const r = await get('/products' + qs({
+    // 卖家主页走独立路径，避免与首页 GET /products 的映射冲突
+    const path = q.sellerId
+      ? '/products/seller/' + encodeURIComponent(q.sellerId)
+      : '/products';
+    const r = await get(path + qs({
       keyword: q.keyword, category: q.category, minPrice: q.minPrice, maxPrice: q.maxPrice,
       sort: q.sort, page: q.page, size: q.size,
     }));
     if (r.code !== 0) return r;
     const list = (r.data || []).map((p) => ({
       id: p.productId, title: p.title, price: p.price, category: p.category,
-      cover: p.cover, views: p.viewCount || 0, status: 'PUBLISHED', seller: p.sellerNickname,
+      categoryText: api.categories[p.category] || '其他',
+      cover: p.cover, views: p.viewCount || 0, status: p.status || 'PUBLISHED',
+      seller: p.sellerNickname || '',
     }));
     return { code: 0, message: 'ok', data: { list, total: r.total } };
   };
@@ -148,6 +249,7 @@
         category: p.category, categoryText: api.categories[p.category],
         cover: p.cover, images: p.images || [], views: p.viewCount || 0,
         status: p.status, canBeReserved: p.canBeReserved, seller: p.sellerNickname,
+        sellerId: p.sellerId,
       },
     };
   };
@@ -156,11 +258,11 @@
 
   api.report = (targetType, targetId, reason) => post('/reports', { targetType, targetId, reason });
 
-  api.saveProductDraft = (data) => post('/products', data);
+  api.saveProductDraft = (data) => post('/products/release', data);
 
   // 先创建（草稿）再提交审核
   api.submitProduct = async (data) => {
-    const created = await post('/products', data);
+    const created = await post('/products/release', data);
     if (created.code !== 0) return created;
     const id = created.data.productId;
     const submitted = await post('/products/' + id + '/submit');
@@ -170,7 +272,7 @@
 
   api.updateProduct = (id, data) => put('/products/' + id, data);
 
-  api.myProducts = (status) => get('/my/products' + qs({ status }));
+  api.myProducts = (status) => get('/products/mine' + qs({ status }));
 
   api.listMyProducts = (status) => api.myProducts(status);
 
@@ -225,6 +327,25 @@
     return { code: 0, message: 'ok', data: { list, total: r.total } };
   };
 
+  api.createOrder = (payload) => post('/orders', payload);
+
+  api.myReservations = async (status) => {
+    const r = await get('/reservations/mine' + qs({ status }));
+    if (r.code !== 0) return r;
+    const list = (r.data || []).map((x) => ({
+      reservationId: x.reservationId,
+      productId: x.productId,
+      title: x.title,
+      price: x.price,
+      status: x.status,
+      createTime: (x.createTime || '').replace('T', ' ').slice(0, 16),
+      orderId: x.orderId,
+      closeReason: x.closeReason,
+    }));
+    return { code: 0, message: 'ok', data: { list } };
+  };
+
+  api.productReviews = (page, size) => get('/reviews' + qs({ page, size }));
   api.getOrder = (no) => get('/orders/' + no);
 
   api.payOrder = (no, mockResult, requestId) =>
@@ -253,6 +374,10 @@
 
   api.deleteReview = (id) => del('/reviews/' + id);
 
+  /* ---------- 消息 ---------- */
+  // 会话列表（卖家私聊 + 客服会话），契约：GET /messages/conversations（后端待实现）
+  api.listConversations = () => get('/messages/conversations');
+
   /* ---------- 管理端 / 客服 ---------- */
   api.adminStats = async () => {
     const r = await get('/admin/stats');
@@ -266,6 +391,7 @@
     const list = (r.data || []).map((p) => ({
       id: p.productId, title: p.title, price: p.price,
       seller: p.sellerNickname, time: p.submitTime, category: p.category,
+      cover: p.cover, images: p.images || [],
     }));
     return { code: 0, message: 'ok', data: { list } };
   };
@@ -274,6 +400,8 @@
     action === 'approve'
       ? post('/admin/products/' + id + '/approve')
       : post('/admin/products/' + id + '/reject', { reason });
+
+  api.adminOfflineProduct = (id) => post('/admin/products/' + id + '/offline');
 
   api.adminUsers = (keyword, role) => get('/admin/users' + qs({ keyword, role }));
 
@@ -303,6 +431,7 @@
     const list = (r.data || []).map((t) => ({
       id: t.ticketId, user: t.userId, content: t.title,
       status: t.status === 'PENDING' ? '待处理' : t.status === 'PROCESSING' ? '处理中' : '已处理',
+      orderNo: t.orderNo || null,
       time: (t.createTime || '').replace('T', ' ').slice(0, 16),
     }));
     return { code: 0, message: 'ok', data: { list } };

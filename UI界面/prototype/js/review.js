@@ -1,4 +1,4 @@
-﻿/* ==========================================================
+/* ==========================================================
    review.js —— 界面8 评价与举报
    覆盖需求：REQ-026 星级/文字/图片、不可改可追评可删除、卖家回评、卖家不能直接评买家
              REQ-039 举报
@@ -65,7 +65,7 @@
     if (!rating) { toast('请先点击星星打分'); return; }
     if (!el.content.value.trim()) { el.errContent.classList.add('show'); return; }
 
-    const res = await mock.createReview({
+    const res = await api.createReview({
       orderNo: new URLSearchParams(location.search).get('order') || 'O20261026001',
       rating,
       content: el.content.value.trim(),

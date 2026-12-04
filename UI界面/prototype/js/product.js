@@ -9,6 +9,9 @@
   const $ = (id) => document.getElementById(id);
   const el = {
     headTitle: $('headTitle'), slideMain: $('slideMain'), gallery: $('gallery'),
+    slidePrev: $('slidePrev'), slideNext: $('slideNext'),
+    slideCount: $('slideCount'), dots: $('dots'),
+    reviewList: $('reviewList'), reviewSummary: $('reviewSummary'),
     price: $('price'), priceOrigin: $('priceOrigin'), title: $('title'),
     category: $('category'), views: $('views'), statusBadge: $('statusBadge'),
     notice: $('notice'), sellerAvatar: $('sellerAvatar'), sellerName: $('sellerName'),
@@ -46,6 +49,80 @@
   function closeModal() { el.mask.classList.remove('show'); }
   el.mask.addEventListener('click', (e) => { if (e.target === el.mask) closeModal(); });
 
+  /* ---------- 图片轮播：左右按钮 + 圆点 + 触摸滑动 ---------- */
+  let slides = [];
+  let slideIdx = 0;
+
+  function setupGallery(images, categoryText) {
+    slides = images.length ? images : [];
+    slideIdx = 0;
+
+    if (!slides.length) {
+      el.slideMain.innerHTML = `<span class="thumb-ph">${categoryText || '闲置'}</span>`;
+      el.slidePrev.style.display = 'none';
+      el.slideNext.style.display = 'none';
+      el.slideCount.textContent = '';
+      el.dots.innerHTML = '';
+      return;
+    }
+
+    el.dots.innerHTML = slides.map((_, i) => `<i data-i="${i}"${i === 0 ? ' class="on"' : ''}></i>`).join('');
+    const multi = slides.length > 1;
+    el.slidePrev.style.display = multi ? '' : 'none';
+    el.slideNext.style.display = multi ? '' : 'none';
+    el.dots.style.display = multi ? '' : 'none';
+    paintSlide();
+
+    el.dots.querySelectorAll('i').forEach((dot) => {
+      dot.addEventListener('click', () => goSlide(Number(dot.dataset.i)));
+    });
+  }
+
+  function paintSlide() {
+    const src = slides[slideIdx];
+    el.slideMain.innerHTML = `<img src="${src}" alt="" class="slide-img">`;
+    el.slideCount.textContent = slides.length > 1 ? (slideIdx + 1) + ' / ' + slides.length : '';
+    if (el.dots) {
+      el.dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === slideIdx));
+    }
+  }
+
+  function goSlide(i) {
+    if (!slides.length) return;
+    slideIdx = (i + slides.length) % slides.length;
+    paintSlide();
+  }
+
+  el.slidePrev.addEventListener('click', () => goSlide(slideIdx - 1));
+  el.slideNext.addEventListener('click', () => goSlide(slideIdx + 1));
+
+  // 触摸滑动
+  (function () {
+    let startX = 0, startY = 0, tracking = false;
+    el.gallery.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      tracking = true;
+    }, { passive: true });
+    el.gallery.addEventListener('touchend', (e) => {
+      if (!tracking) return;
+      tracking = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+        goSlide(slideIdx + (dx < 0 ? 1 : -1));
+      }
+    }, { passive: true });
+  })();
+
+  // 键盘左右键
+  document.addEventListener('keydown', (e) => {
+    if (!slides.length) return;
+    if (e.key === 'ArrowLeft') goSlide(slideIdx - 1);
+    if (e.key === 'ArrowRight') goSlide(slideIdx + 1);
+  });
   /* ---------- 渲染：不存在（REQ-018） ---------- */
   function renderMissing() {
     document.querySelector('.scroll').innerHTML = `
@@ -65,7 +142,7 @@
   /* ---------- 渲染：正常 ---------- */
   function render(p) {
     el.headTitle.textContent = '商品详情';
-    el.slideMain.textContent = p.emoji;
+    setupGallery(p.images || [], p.categoryText);
     el.price.textContent = p.price;
     el.priceOrigin.textContent = '¥' + Math.round(p.price * 1.6);
     el.title.textContent = p.title;
@@ -170,16 +247,79 @@
   });
 
   /* ---------- 收藏 / 联系卖家 / 返回 ---------- */
-  el.btnFav.addEventListener('click', () => toast('已收藏（演示）'));
+  /* ---------- 收藏（本地持久化；后端暂无收藏表） ---------- */
+  const FAV_KEY = 'resale.favorites';
+  function favList() {
+    try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function favSave(list) { localStorage.setItem(FAV_KEY, JSON.stringify(list)); }
+  function paintFav() {
+    const on = favList().includes(String(id));
+    el.btnFav.classList.toggle('active', on);
+    el.btnFav.style.color = on ? 'var(--c-primary)' : '';
+    el.btnFav.lastChild.textContent = on ? ' 已收藏' : ' 收藏';
+  }
+  el.btnFav.addEventListener('click', () => {
+    const list = favList();
+    const key = String(id);
+    const i = list.indexOf(key);
+    if (i >= 0) { list.splice(i, 1); toast('已取消收藏'); }
+    else { list.push(key); toast('已加入收藏'); }
+    favSave(list);
+    paintFav();
+  });
+
+  /* ---------- 买家评价（GET /reviews） ---------- */
+  function stars(n) {
+    const v = Math.max(0, Math.min(5, Number(n) || 0));
+    return '★★★★★'.slice(0, v) + '☆☆☆☆☆'.slice(0, 5 - v);
+  }
+
+  async function loadReviews() {
+    const res = await api.productReviews(1, 5);
+    if (!el.reviewList) return;
+    if (res.code !== 0) {
+      el.reviewList.innerHTML = `<div style="font-size:13px;color:var(--c-text-3)">${res.message || '评价加载失败'}</div>`;
+      return;
+    }
+    const list = (res.data || []);
+    const total = res.total || list.length;
+    if (el.reviewSummary) {
+      el.reviewSummary.textContent = total ? `${total} 条评价` : '';
+    }
+    if (!list.length) {
+      el.reviewList.innerHTML = `<div style="font-size:13px;color:var(--c-text-3)">还没有评价，完成交易后可评价卖家</div>`;
+      return;
+    }
+    el.reviewList.innerHTML = list.map((r) => `
+      <div style="border-top:1px solid var(--c-line);padding-top:10px">
+        <div style="display:flex;align-items:center;gap:8px;font-size:13px">
+          <span style="color:#f5a623;letter-spacing:1px">${stars(r.rating)}</span>
+          <span style="color:var(--c-text-3);font-size:12px">${(r.createTime || '').replace('T', ' ').slice(0, 10)}</span>
+        </div>
+        <div style="font-size:13.5px;color:var(--c-text-2);line-height:1.7;margin-top:6px">${r.content || ''}</div>
+        ${r.appendContent ? `<div style="font-size:12.5px;color:var(--c-text-3);margin-top:4px">追评：${r.appendContent}</div>` : ''}
+        ${Array.isArray(r.images) && r.images.length
+          ? `<div style="display:flex;gap:8px;margin-top:8px">${r.images.map((u) => `<img src="${u}" style="width:68px;height:68px;object-fit:cover;border-radius:8px" alt="">`).join('')}</div>`
+          : ''}
+        ${Array.isArray(r.replies) && r.replies.length
+          ? `<div style="margin-top:6px;background:var(--c-bg);border-radius:8px;padding:8px 10px;font-size:12.5px;color:var(--c-text-2)">卖家回复：${r.replies[0].content}</div>`
+          : ''}
+      </div>`).join('');
+  }
   $('contactBtn').addEventListener('click', () => toast('（演示）打开与卖家的会话'));
   el.back.addEventListener('click', () => history.length > 1 ? history.back() : (location.href = 'home.html'));
 
   /* ---------- 启动 ---------- */
   const res = await api.getProduct(id);
-  if (res.code === 40402) {
+  if (res.code !== 0 || !res.data) {
     renderMissing();
-    toast('没有该商品');
-  } else {
-    render(res.data);
+    toast(res.message || '没有该商品');
+    return;
   }
+  const p = res.data;
+  if (p.canBeReserved === false && p.status === 'PUBLISHED') p.reserved = true;
+  render(p);
+  paintFav();
+  loadReviews();
 })();

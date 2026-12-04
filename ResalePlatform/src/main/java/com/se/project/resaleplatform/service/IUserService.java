@@ -2,6 +2,7 @@ package com.se.project.resaleplatform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.se.project.resaleplatform.dto.LoginForm;
+import com.se.project.resaleplatform.dto.ProfileForm;
 import com.se.project.resaleplatform.dto.RegisterForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.User;
@@ -22,6 +23,8 @@ public interface IUserService extends IService<User> {
 
     Result getProfile();
 
+    Result updateProfile(ProfileForm form);
+
     // ---------- 管理员：用户 ----------
     Result listUsers(String keyword, String role);
 
@@ -41,4 +44,5 @@ public interface IUserService extends IService<User> {
     Result createInvite(String role, Integer expireHours);
 
     Result listInvites();
+
 }

@@ -117,11 +117,10 @@
 
       <h3 style="font-size:15px;margin:20px 0 14px">关联订单</h3>
       <div class="row-card" style="box-shadow:none;border:1px solid var(--c-line);padding:14px">
-        <div class="row-title" style="font-size:13px">优衣库 摇粒绒外套 M 码 深灰</div>
-        <div class="kv" style="margin-top:10px"><span>订单号</span><b>O20261026001</b></div>
-        <div class="kv"><span>金额</span><b>¥60</b></div>
-        <div class="kv"><span>状态</span><b><span class="badge orange">退款中</span></b></div>
-        <div class="kv"><span>卖家</span><b>小周</b></div>
+        <div class="row-title" style="font-size:13px" id="oTitle">—</div>
+        <div class="kv" style="margin-top:10px"><span>订单号</span><b id="oNo">—</b></div>
+        <div class="kv"><span>金额</span><b id="oAmount">—</b></div>
+        <div class="kv"><span>状态</span><b><span class="badge gray" id="oStatus">—</span></b></div>
         <button class="btn-s" style="width:100%;margin-top:14px;height:38px" id="btnViewOrder">查看订单详情</button>
       </div>
 
@@ -134,9 +133,9 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
 
 <script src="js/api.js"></script>
-<script src="js/mock.js"></script>
 <script src="js/desk.js"></script>
 </body>
 </html>

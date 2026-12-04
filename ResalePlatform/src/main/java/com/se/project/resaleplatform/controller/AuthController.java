@@ -1,6 +1,7 @@
 package com.se.project.resaleplatform.controller;
 
 import com.se.project.resaleplatform.dto.LoginForm;
+import com.se.project.resaleplatform.dto.ProfileForm;
 import com.se.project.resaleplatform.dto.RegisterForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.service.IUserService;
@@ -49,5 +50,11 @@ public class AuthController {
     @GetMapping("/me")
     public Result getProfile() {
         return userService.getProfile();
+    }
+
+    /** 修改个人信息 */
+    @PutMapping("/profile")
+    public Result updateProfile(@RequestBody ProfileForm form) {
+        return userService.updateProfile(form);
     }
 }

@@ -77,33 +77,60 @@
     return '';
   }
 
-  function render() {
-    const res = mock.listProducts(state);
-    const list = res.data.list;
+  async function render() {
+    const res = await api.listProducts(state);
+    if (res.code !== 0) {
+      el.grid.innerHTML = '';
+      el.grid.style.display = 'none';
+      el.empty.style.display = 'block';
+      const et = document.getElementById('emptyText');
+      if (et) et.textContent = res.message || '加载失败，请稍后重试';
+      return;
+    }
+    const list = (res.data && res.data.list) || [];
+    await api.fav.load();
 
-    el.grid.innerHTML = list.map((p) => `
+    el.grid.innerHTML = list.map((p) => {
+      const fav = api.fav.has(p.id);
+      return `
       <div class="card" data-id="${p.id}">
-        <div class="thumb ${p.g}">
-          ${p.emoji}
+        <div class="thumb">
+          ${p.cover
+            ? `<img src="${p.cover}" alt="">`
+            : `<span class="thumb-ph">${p.categoryText || '闲置'}</span>`}
           ${badgeOf(p)}
+          <button class="fav-heart${fav ? ' on' : ''}" type="button" data-fav="${p.id}" aria-label="收藏">
+            <svg viewBox="0 0 24 24" fill="${fav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.6-7-9.4A4 4 0 0 1 12 7a4 4 0 0 1 7 3.6C19 15.4 12 20 12 20z"></path></svg>
+          </button>
         </div>
         <div class="card-body">
           <div class="card-title">${p.title}</div>
           <div class="card-price"><small>¥</small>${p.price}</div>
           <div class="card-meta">
-            <span>${p.seller}</span>
+            <span>${p.categoryText || ''}</span>
             <span>${p.views} 浏览</span>
           </div>
         </div>
       </div>
-    `).join('');
+    `}).join('');
 
     el.grid.style.display = list.length ? '' : 'none';
     el.empty.style.display = list.length ? 'none' : 'block';
   }
 
-  /* ---------- 点卡片（详情页待建） ---------- */
-  el.grid.addEventListener('click', (e) => {
+  /* ---------- 点卡片跳详情；点爱心收藏 ---------- */
+  el.grid.addEventListener('click', async (e) => {
+    const favBtn = e.target.closest('[data-fav]');
+    if (favBtn) {
+      e.stopPropagation();
+      favBtn.disabled = true;
+      const r = await api.fav.toggle(favBtn.dataset.fav);
+      favBtn.disabled = false;
+      if (r.code !== 0) return;
+      favBtn.classList.toggle('on', r.on);
+      favBtn.querySelector('svg').setAttribute('fill', r.on ? 'currentColor' : 'none');
+      return;
+    }
     const card = e.target.closest('.card');
     if (!card) return;
     location.href = 'product.html?id=' + card.dataset.id;

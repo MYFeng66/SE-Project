@@ -77,21 +77,31 @@
     return '';
   }
 
-  function render() {
-    const res = mock.listProducts(state);
-    const list = res.data.list;
+  async function render() {
+    const res = await api.listProducts(state);
+    if (res.code !== 0) {
+      el.grid.innerHTML = '';
+      el.grid.style.display = 'none';
+      el.empty.style.display = 'block';
+      const et = document.getElementById('emptyText');
+      if (et) et.textContent = res.message || '加载失败，请稍后重试';
+      return;
+    }
+    const list = (res.data && res.data.list) || [];
 
     el.grid.innerHTML = list.map((p) => `
       <div class="card" data-id="${p.id}">
-        <div class="thumb ${p.g}">
-          ${p.emoji}
+        <div class="thumb">
+          ${p.cover
+            ? `<img src="${p.cover}" alt="">`
+            : `<span class="thumb-ph">${p.categoryText || '闲置'}</span>`}
           ${badgeOf(p)}
         </div>
         <div class="card-body">
           <div class="card-title">${p.title}</div>
           <div class="card-price"><small>¥</small>${p.price}</div>
           <div class="card-meta">
-            <span>${p.seller}</span>
+            <span>${p.categoryText || ''}</span>
             <span>${p.views} 浏览</span>
           </div>
         </div>

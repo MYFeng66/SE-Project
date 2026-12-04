@@ -37,7 +37,7 @@ public class LoginInterceptor implements HandlerInterceptor {
         String key = RedisConstants.TOKEN_KEY + token;
         String value = redis.opsForValue().get(key);
         if (value == null) {
-            throw new RuntimeException("登录已过期，请重新登录");
+            return true;
         }
 
         String[] parts = value.split(":");

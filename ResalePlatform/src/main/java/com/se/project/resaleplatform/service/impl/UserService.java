@@ -3,6 +3,7 @@ package com.se.project.resaleplatform.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.se.project.resaleplatform.dto.LoginForm;
+import com.se.project.resaleplatform.dto.ProfileForm;
 import com.se.project.resaleplatform.dto.RegisterForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.Appeal;
@@ -181,6 +182,19 @@ public class UserService extends ServiceImpl<UserMapper, User> implements IUserS
         data.put("role", user.getRole());
         data.put("accountStatus", user.getAccountStatus());
         return Result.success(data);
+    }
+
+    @Override
+    public Result updateProfile(ProfileForm form) {
+        Long userId = UserHolder.getUserId();
+        User user = getById(userId);
+        if (user == null) {
+            return Result.fail("用户不存在");
+        }
+        user.setNickname(form.getNickname());
+        user.setAvatarUrl(form.getAvatarUrl());
+        updateById(user);
+        return Result.success();
     }
 
     // ==================== 管理员：用户 ====================

@@ -134,6 +134,18 @@ CREATE TABLE `product_status_change` (
   KEY `idx_product_time` (`product_id`, `change_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品状态流转记录表';
 
+DROP TABLE IF EXISTS `favorite`;
+CREATE TABLE `favorite` (
+  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`     BIGINT UNSIGNED NOT NULL                COMMENT '收藏人 user.id',
+  `product_id`  BIGINT UNSIGNED NOT NULL                COMMENT '被收藏商品 id',
+  `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '收藏时间',
+  `update_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_product` (`user_id`, `product_id`),
+  KEY `idx_user_time` (`user_id`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品收藏表';
+
 -- ---------------------------------------------------------------------
 -- M3 预约
 -- ---------------------------------------------------------------------
@@ -283,6 +295,17 @@ CREATE TABLE `review_reply` (
   UNIQUE KEY `uk_review` (`review_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='卖家回评表';
 
+DROP TABLE IF EXISTS `review_image`;
+CREATE TABLE `review_image` (
+  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `review_id`   BIGINT UNSIGNED NOT NULL                COMMENT '评价 id',
+  `url`         VARCHAR(255)    NOT NULL                COMMENT '图片地址',
+  `sort_no`     INT             NOT NULL DEFAULT 0      COMMENT '排序，0 为首图',
+  `create_time` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_review_sort` (`review_id`, `sort_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评价图片表';
+
 -- ---------------------------------------------------------------------
 -- M6 治理
 -- ---------------------------------------------------------------------
@@ -334,6 +357,37 @@ CREATE TABLE `ticket_message` (
   PRIMARY KEY (`id`),
   KEY `idx_ticket_time` (`ticket_id`, `create_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='工单对话消息表';
+
+-- 买家 ↔ 卖家私聊；用户 ↔ 客服的会话复用上方 ticket / ticket_message
+DROP TABLE IF EXISTS `chat_conversation`;
+CREATE TABLE `chat_conversation` (
+  `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `buyer_id`     BIGINT UNSIGNED NOT NULL                COMMENT '买家 user.id',
+  `seller_id`    BIGINT UNSIGNED NOT NULL                COMMENT '卖家 user.id',
+  `product_id`   BIGINT UNSIGNED NOT NULL                COMMENT '关联商品 id',
+  `last_message` VARCHAR(255)             DEFAULT NULL   COMMENT '最后一条消息（冗余，列表页展示）',
+  `last_time`    DATETIME                 DEFAULT NULL   COMMENT '最后消息时间（列表页排序）',
+  `create_time`  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time`  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_buyer_seller_product` (`buyer_id`, `seller_id`, `product_id`),
+  KEY `idx_buyer_time` (`buyer_id`, `last_time`),
+  KEY `idx_seller_time` (`seller_id`, `last_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='买家-卖家私聊会话表';
+
+DROP TABLE IF EXISTS `chat_message`;
+CREATE TABLE `chat_message` (
+  `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `conversation_id` BIGINT UNSIGNED NOT NULL                COMMENT '所属会话 chat_conversation.id',
+  `sender_id`       BIGINT UNSIGNED NOT NULL                COMMENT '发送人 user.id',
+  `receiver_id`     BIGINT UNSIGNED NOT NULL                COMMENT '接收人 user.id',
+  `content`         VARCHAR(1000)   NOT NULL                COMMENT '消息内容',
+  `is_read`         TINYINT(1)      NOT NULL DEFAULT 0      COMMENT '接收人是否已读',
+  `create_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发送时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_conv_time` (`conversation_id`, `create_time`),
+  KEY `idx_receiver_read` (`receiver_id`, `is_read`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私聊消息表';
 
 -- ---------------------------------------------------------------------
 -- M7 支撑

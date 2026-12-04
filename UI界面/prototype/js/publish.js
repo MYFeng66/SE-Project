@@ -1,7 +1,9 @@
 /* ==========================================================
-   publish.js —— 界面4 商品发布与草稿
-   覆盖需求：REQ-005 草稿 / REQ-006 提交审核 / REQ-007 驳回原因回显
-             REQ-009 修改已上架需重审 / REQ-011 分类必选单选
+   publish.js —— 界面4 商品发布（真实接口）
+   流程：选图（本地预览）→ 保存草稿(POST /products)
+                       → 提交审核(POST /products + /{id}/submit)
+   图片：接口契约要求 POST /upload/image 返回 {url}
+        后端未实现时降级为"不带图片发布"，并明确提示
    ========================================================== */
 (function () {
   'use strict';
@@ -23,7 +25,13 @@
     ['INSTRUMENT', '乐器'], ['OTHER', '其他'],
   ];
 
-  const state = { category: '', images: 2, mode: 'create' };
+  const state = {
+    category: '',
+    mode: 'create',
+    editId: null,
+    files: [],       // File 对象
+    urls: [],        // 已上传成功的图片地址
+  };
 
   /* ---------- 分类：8 格单选 ---------- */
   el.catGrid.innerHTML = CATS.map(
@@ -38,29 +46,75 @@
     el.catGrid.classList.remove('error');
   });
 
-  /* ---------- 描述字数 ---------- */
-  el.desc.addEventListener('input', () => {
-    el.descCount.textContent = el.desc.value.length;
-  });
+  el.desc.addEventListener('input', () => { el.descCount.textContent = el.desc.value.length; });
 
-  /* ---------- 图片上传（演示：点 + 加一张占位图） ---------- */
+  /* ---------- 选图：真实文件 + 本地预览 ---------- */
+  const fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.accept = 'image/*';
+  fileInput.multiple = true;
+  fileInput.style.display = 'none';
+  document.body.appendChild(fileInput);
+
   el.uploader.addEventListener('click', (e) => {
     const del = e.target.closest('.del');
     if (del) {
-      del.parentElement.remove();
-      state.images -= 1;
+      const cell = del.parentElement;
+      const idx = Number(cell.dataset.idx);
+      state.files.splice(idx, 1);
+      renderUploader();
       return;
     }
-    if (e.target.closest('#addImg')) {
-      if (state.images >= 6) { toast('最多 6 张图片'); return; }
-      const cell = document.createElement('div');
-      cell.className = 'up-cell filled';
-      cell.textContent = '🖼️';
-      cell.innerHTML += '<span class="del">✕</span>';
-      el.uploader.insertBefore(cell, $('addImg'));
-      state.images += 1;
-    }
+    if (e.target.closest('#addImg')) fileInput.click();
   });
+
+  fileInput.addEventListener('change', () => {
+    const picked = Array.from(fileInput.files || []);
+    fileInput.value = '';
+    for (const f of picked) {
+      if (state.files.length >= 6) { toast('最多 6 张图片'); break; }
+      if (!f.type.startsWith('image/')) { toast('只能选择图片文件'); continue; }
+      state.files.push(f);
+    }
+    renderUploader();
+  });
+
+  function renderUploader() {
+    const cells = state.files.map((f, i) => {
+      const src = URL.createObjectURL(f);
+      return `<div class="up-cell filled" data-idx="${i}" style="padding:0;overflow:hidden">
+        <img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover">
+        <span class="del">✕</span>
+      </div>`;
+    }).join('');
+    const addBtn = state.files.length >= 6 ? '' :
+      `<div class="up-cell" id="addImg"><span class="plus">+</span><span>添加图片</span></div>`;
+    el.uploader.innerHTML = cells + addBtn;
+  }
+
+  /* ---------- 上传：POST /upload/image（multipart） ---------- */
+  async function uploadImages() {
+    const urls = [];
+    for (const f of state.files) {
+      const fd = new FormData();
+      fd.append('file', f);
+      let res;
+      try {
+        const raw = await fetch('/api/upload/image', {
+          method: 'POST',
+          headers: api.session.token() ? { Authorization: 'Bearer ' + api.session.token() } : {},
+          body: fd,
+        });
+        if (!raw.ok) throw new Error('HTTP ' + raw.status);
+        const json = await raw.json();
+        if (!json.success) throw new Error(json.errMessage || '上传失败');
+        urls.push(json.data.url);
+      } catch (err) {
+        return { code: -1, message: '图片上传失败：' + err.message, data: { urls } };
+      }
+    }
+    return { code: 0, message: 'ok', data: { urls } };
+  }
 
   /* ---------- 工具 ---------- */
   function toast(msg, ms) {
@@ -73,64 +127,63 @@
   function closeModal() { el.mask.classList.remove('show'); }
   el.mask.addEventListener('click', (e) => { if (e.target === el.mask) closeModal(); });
 
-  /* ---------- 校验（规则前置，错误就近） ---------- */
+  function toLogin() {
+    location.replace('login.html?next=' + encodeURIComponent('publish.html'));
+  }
+
+  /* ---------- 校验 ---------- */
   function validate() {
     let ok = true;
-
     if (!el.title.value.trim()) {
-      el.errTitle.classList.add('show');
-      el.title.classList.add('error');
-      ok = false;
-    } else {
-      el.errTitle.classList.remove('show');
-      el.title.classList.remove('error');
-    }
+      el.errTitle.classList.add('show'); el.title.classList.add('error'); ok = false;
+    } else { el.errTitle.classList.remove('show'); el.title.classList.remove('error'); }
 
     const price = parseFloat(el.price.value);
     if (!(price > 0)) {
-      el.errPrice.classList.add('show');
-      el.price.classList.add('error');
-      ok = false;
-    } else {
-      el.errPrice.classList.remove('show');
-      el.price.classList.remove('error');
-    }
+      el.errPrice.classList.add('show'); el.price.classList.add('error'); ok = false;
+    } else { el.errPrice.classList.remove('show'); el.price.classList.remove('error'); }
 
-    // REQ-011：分类必选且单选，未选不允许提交
     if (!state.category) {
-      el.errCat.classList.add('show');
-      el.catGrid.classList.add('error');
-      ok = false;
-    } else {
-      el.errCat.classList.remove('show');
-      el.catGrid.classList.remove('error');
-    }
+      el.errCat.classList.add('show'); el.catGrid.classList.add('error'); ok = false;
+    } else { el.errCat.classList.remove('show'); el.catGrid.classList.remove('error'); }
     return ok;
   }
 
-  function payload() {
+  function payload(urls) {
     return {
       title: el.title.value.trim(),
       description: el.desc.value.trim(),
       price: parseFloat(el.price.value),
       category: state.category,
-      images: state.images,
+      images: urls || [],
     };
   }
 
-  /* ---------- 保存草稿（REQ-005） ---------- */
-  el.btnDraft.addEventListener('click', async () => {
-    if (!el.title.value.trim()) { el.errTitle.classList.add('show'); el.title.classList.add('error'); return; }
-    const res = await mock.saveProductDraft(payload());
-    toast(res.code === 0 ? '已保存到草稿箱，仅自己可见' : res.message);
-  });
-
-  /* ---------- 提交审核（REQ-006） ---------- */
-  el.btnSubmit.addEventListener('click', () => {
-    if (!validate()) {
-      toast('请先补全必填项');
-      return;
+  /* ---------- 保存草稿 ---------- */
+  async function saveDraft() {
+        if (!el.title.value.trim()) {
+      el.errTitle.classList.add('show'); el.title.classList.add('error');
+      toast('请先填写商品标题'); return;
     }
+    const up = state.files.length ? await uploadImages() : { code: 0, data: { urls: [] } };
+    const urls = up.data ? up.data.urls : [];
+    if (up.code !== 0) toast(up.message + '，先不带图片保存');
+
+    const res = state.editId
+      ? await api.updateProduct(state.editId, payload(urls))
+      : await api.saveProductDraft(payload(urls));
+
+    if (res.code !== 0) { toast(res.message); return; }
+    toast('已保存到草稿箱，仅自己可见');
+    setTimeout(() => (location.href = 'my.html#tab=DRAFT'), 800);
+  }
+
+  el.btnDraft.addEventListener('click', saveDraft);
+
+  /* ---------- 提交审核 ---------- */
+  el.btnSubmit.addEventListener('click', () => {
+        if (!validate()) { toast('请先补全必填项'); return; }
+
     openModal(`
       <h3>提交审核</h3>
       <p>提交后商品进入「待审核」，管理员审核通过才会对外展示；驳回时会给出原因，可修改后重新提交。</p>
@@ -141,51 +194,53 @@
     $('mCancel').onclick = closeModal;
     $('mOk').onclick = async () => {
       closeModal();
-      const res = await mock.submitProduct(payload());
+      const up = state.files.length ? await uploadImages() : { code: 0, data: { urls: [] } };
+      const urls = up.data ? up.data.urls : [];
+      if (up.code !== 0) toast(up.message + '，先不带图片提交');
+
+      const res = await api.submitProduct(payload(urls));
       if (res.code !== 0) { toast(res.message); return; }
+
       openModal(`
         <h3>已提交审核</h3>
         <p>商品状态已变为「待审核」，可在「我的商品 → 待审核」查看审核进度。</p>
-        <div class="modal-foot">
-          <button class="btn" id="mGo">去看我的商品</button>
-        </div>`);
+        <div class="modal-foot"><button class="btn" id="mGo">去看我的商品</button></div>`);
       $('mGo').onclick = () => (location.href = 'my.html');
     };
   });
 
   /* ---------- 顶部草稿箱 ---------- */
-  el.btnDraftTop.addEventListener('click', () => (location.href = 'my.html'));
+  el.btnDraftTop.addEventListener('click', () => (location.href = 'my.html#tab=DRAFT'));
   el.back.addEventListener('click', () => (history.length > 1 ? history.back() : (location.href = 'home.html')));
 
-  /* ---------- 演示：#rejected 驳回回显 / #edit 编辑已上架 ---------- */
+  /* ---------- 编辑模式：#edit&id=xx ---------- */
   const hash = location.hash || '';
-  if (hash.indexOf('rejected') >= 0) {
+  const m = hash.match(/id=(\d+)/);
+  if (m) {
     state.mode = 'edit';
-    el.headTitle.textContent = '编辑商品';
-    el.title.value = '高等数学 第七版 上下册 九成新';
-    el.desc.value = '自用一学期，无笔记无破损，可小刀。';
-    el.descCount.textContent = el.desc.value.length;
-    el.price.value = '28';
-    state.category = 'TEXTBOOK';
-    [...el.catGrid.children].forEach((b) => b.classList.toggle('on', b.dataset.cat === 'TEXTBOOK'));
-    el.rejectNotice.style.display = 'block';
-    el.rejectNotice.innerHTML = '<b>驳回原因：</b>封面图片不清晰，请重新拍摄并上传清晰图片后再次提交。';
-  }
-  if (hash.indexOf('edit') >= 0 && hash.indexOf('rejected') < 0) {
-    state.mode = 'edit';
+    state.editId = Number(m[1]);
     el.headTitle.textContent = '编辑商品';
     el.editNotice.style.display = 'block';
-    el.title.value = '高等数学 第七版 上下册 九成新';
-    el.price.value = '28';
-    state.category = 'TEXTBOOK';
-    [...el.catGrid.children].forEach((b) => b.classList.toggle('on', b.dataset.cat === 'TEXTBOOK'));
+    (async () => {
+      const res = await api.getProduct(state.editId);
+      if (res.code !== 0) { toast(res.message); return; }
+      const p = res.data;
+      el.title.value = p.title || '';
+      el.desc.value = p.description || '';
+      el.descCount.textContent = el.desc.value.length;
+      el.price.value = p.price;
+      state.category = p.category;
+      [...el.catGrid.children].forEach((b) => b.classList.toggle('on', b.dataset.cat === p.category));
+      if (p.rejectReason) {
+        el.rejectNotice.style.display = 'block';
+        el.rejectNotice.innerHTML = '<b>驳回原因：</b>' + p.rejectReason;
+      }
+    })();
   }
 
-  /* ---------- 演示：#err 触发必填校验并滚动到分类 ---------- */
   if (hash.indexOf('err') >= 0) {
-    setTimeout(() => {
-      validate();
-      el.catGrid.scrollIntoView({ block: 'center' });
-    }, 80);
+    setTimeout(() => { validate(); el.catGrid.scrollIntoView({ block: 'center' }); }, 80);
   }
+
+  renderUploader();
 })();

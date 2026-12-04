@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>消息 · 二手交易系统</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="m">
+
+<div class="phone">
+
+  <div class="detail-head">
+    <div class="title-line">消息</div>
+  </div>
+
+  <div class="scroll">
+    <div class="notice orange" id="msgNotice" style="display:none;margin-top:12px"></div>
+
+    <div class="conv-list" id="convList"></div>
+
+    <div class="empty" id="msgEmpty" style="display:none">
+      <div class="ico">💬</div>
+      <p>还没有消息</p>
+      <span>在商品详情页联系卖家，或联系官方客服</span>
+    </div>
+
+    <div style="height:16px"></div>
+  </div>
+
+  <nav class="tabbar">
+    <a href="home.html">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5.5 9.5V20h13V9.5"></path></svg>
+      首页
+    </a>
+    <a href="message.html" class="active">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.3c0 4.1-3.8 7.4-8.5 7.4-1 0-2-.15-2.9-.42L4.5 20l1.25-3.3C4.35 15.3 3.5 13.4 3.5 11.3 3.5 7.2 7.3 3.9 12 3.9s8.5 3.3 8.5 7.4z"></path></svg>
+      消息
+    </a>
+    <a href="publish.html" class="tab-pub">
+      <span class="pub-circle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+      </span>
+      出闲置
+    </a>
+    <a href="order.html">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"></rect><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"></path></svg>
+      订单
+    </a>
+    <a href="me.html">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"></circle><path d="M4.8 20.5c0-3.6 3.2-5.8 7.2-5.8s7.2 2.2 7.2 5.8"></path></svg>
+      我的
+    </a>
+  </nav>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/api.js"></script>
+<script src="js/message.js"></script>
+</body>
+</html>

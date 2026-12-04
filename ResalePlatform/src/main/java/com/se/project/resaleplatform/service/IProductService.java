@@ -29,9 +29,16 @@ public interface IProductService extends IService<Product> {
 
     Result offline(Long id);
 
-    Result reonline(Long id);
+    Result reOnline(Long id);
 
     Result myProducts(String status);
+
+
+    Result myFavoriteProducts();
+
+    Result addFavorite(Long productId);
+
+    Result deleteFavorite(Long productId);
 
     // ---------- 管理员 ----------
     Result adminList(String status);
@@ -39,4 +46,7 @@ public interface IProductService extends IService<Product> {
     Result approve(Long id);
 
     Result reject(Long id, String reason);
+
+    Result sellerProducts(Long sellerId);
+
 }

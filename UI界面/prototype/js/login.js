@@ -130,11 +130,13 @@
 
     const { role, nickname, redirect } = res.data;
     const roleText = { USER: '普通用户', CUSTOMER_SERVICE: '客服', ADMIN: '管理员' }[role];
-    openModal('登录成功', `${nickname}，当前角色：${roleText}，即将进入「${redirect}」。`, () => {
+    const next = new URLSearchParams(location.search).get('next');
+    const target = next || redirect;
+    openModal('登录成功', `${nickname}，当前角色：${roleText}，即将进入「${target}」。`, () => {
       // 目标页尚未创建时给出提示，避免 404
-      fetch(redirect, { method: 'HEAD' })
-        .then((r) => { if (r.ok) location.href = redirect; else toast('该界面待建：' + redirect); })
-        .catch(() => toast('该界面待建：' + redirect));
+      fetch(target, { method: 'HEAD' })
+        .then((r) => { if (r.ok) location.href = target; else toast('该界面待建：' + target); })
+        .catch(() => toast('该界面待建：' + target));
     });
   });
 

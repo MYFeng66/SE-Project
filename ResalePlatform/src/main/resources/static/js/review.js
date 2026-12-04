@@ -1,4 +1,4 @@
-﻿/* ==========================================================
+/* ==========================================================
    review.js —— 界面8 评价与举报
    覆盖需求：REQ-026 星级/文字/图片、不可改可追评可删除、卖家回评、卖家不能直接评买家
              REQ-039 举报
@@ -12,11 +12,28 @@
     uploader: $('uploader'), btnSubmit: $('btnSubmit'), btnReport: $('btnReport'),
     errContent: $('errContent'), toast: $('toast'), mask: $('mask'), modal: $('modal'),
     mine: $('mine'), back: $('back'),
+    pTitle: $('pTitle'), pThumb: $('pThumb'), pSeller: $('pSeller'), oNoText: $('oNoText'),
   };
 
   const RATE_TEXT = { 1: '非常不满意', 2: '不太满意', 3: '一般', 4: '满意', 5: '非常满意' };
   let rating = 0;
   let imgCount = 0;
+  const orderNo = new URLSearchParams(location.search).get('order') || '';
+
+  /* ---------- 加载订单信息（GET /orders/{orderNo}） ----------
+     订单详情不含 sellerId/sellerNickname，所以「卖家」一栏无法填真实昵称 */
+  async function loadOrder() {
+    if (!orderNo) { el.oNoText.textContent = '订单 —'; return; }
+    const res = await api.getOrder(orderNo);
+    if (res.code !== 0) { toast(res.message); return; }
+    const o = res.data;
+    const first = (o.items && o.items[0]) || {};
+    el.pTitle.textContent = first.title || '订单商品';
+    el.oNoText.textContent = '订单 ' + o.orderNo;
+    if (first.cover) {
+      el.pThumb.innerHTML = `<img src="${first.cover}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:12px">`;
+    }
+  }
 
   function toast(msg, ms) {
     el.toast.textContent = msg;
@@ -65,8 +82,8 @@
     if (!rating) { toast('请先点击星星打分'); return; }
     if (!el.content.value.trim()) { el.errContent.classList.add('show'); return; }
 
-    const res = await mock.createReview({
-      orderNo: new URLSearchParams(location.search).get('order') || 'O20261026001',
+    const res = await api.createReview({
+      orderNo,
       rating,
       content: el.content.value.trim(),
     });
@@ -78,7 +95,9 @@
     $('mOk').onclick = () => { closeModal(); location.href = 'order.html#finished'; };
   });
 
-  /* ---------- 举报卖家（REQ-039） ---------- */
+  /* ---------- 举报卖家（REQ-039） ----------
+     后端 POST /reports 需要 targetId = 卖家 userId，但订单详情未返回 sellerId，
+     故此处暂为演示；待后端补 sellerId 后可改为 api.report('USER', sellerId, reason) */
   const REASONS = ['虚假交易 / 骗款', '商品与描述严重不符', '辱骂或骚扰', '拒绝发货', '其他理由'];
   el.btnReport.addEventListener('click', () => {
     openModal(`<h3>举报卖家</h3><p>请选择举报理由，管理员会尽快处理。</p>
@@ -92,7 +111,10 @@
     });
   });
 
-  /* ---------- 已有评价：追评 / 删除 ---------- */
+  /* ---------- 已有评价：追评 / 删除 ----------
+     后端已实现 POST /reviews/{id}/append 与 DELETE /reviews/{id}，
+     但缺少「我的评价」列表接口（无法拿到真实 reviewId），故暂为演示；
+     待后端补 GET /reviews/mine 后即可接入 api.appendReview / api.deleteReview */
   el.mine.addEventListener('click', (e) => {
     if (e.target.closest('[data-append]')) {
       openModal(`<h3>追加评价</h3>
@@ -118,6 +140,9 @@
   });
 
   el.back.addEventListener('click', () => (history.length > 1 ? history.back() : (location.href = 'order.html')));
+
+  /* ---------- 启动 ---------- */
+  loadOrder();
 
   /* ---------- 截图辅助：#done 预填满分评价 ---------- */
   const hh = location.hash || '';

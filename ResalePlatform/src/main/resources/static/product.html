@@ -23,9 +23,14 @@
     <!-- 图片轮播 -->
     <div class="gallery" id="gallery">
       <div class="slide" id="slideMain">📘</div>
-      <div class="dots">
-        <i class="on"></i><i></i><i></i>
-      </div>
+      <button class="slide-nav prev" id="slidePrev" type="button" aria-label="上一张">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+      </button>
+      <button class="slide-nav next" id="slideNext" type="button" aria-label="下一张">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg>
+      </button>
+      <div class="slide-count" id="slideCount"></div>
+      <div class="dots" id="dots"></div>
     </div>
 
     <!-- 价格与标题 -->
@@ -75,9 +80,18 @@
       </div>
     </div>
 
+    <!-- 买家评价 -->
+    <div class="panel" id="reviewPanel">
+      <div class="panel-row" style="margin-bottom:10px;display:flex;align-items:center;gap:8px">
+        <b>买家评价</b>
+        <span id="reviewSummary" style="font-size:12px;color:var(--c-text-3)"></span>
+      </div>
+      <div id="reviewList" style="display:flex;flex-direction:column;gap:12px">
+        <div style="font-size:13px;color:var(--c-text-3)">加载中…</div>
+      </div>
+    </div>
   </div>
-
-  <!-- 底部操作栏 -->
+<!-- 底部操作栏 -->
   <div class="actionbar">
     <div class="left">
       <button type="button" id="btnFav">
@@ -90,7 +104,8 @@
       </button>
     </div>
     <div class="main">
-      <button class="btn" id="btnReserve" type="button">我要预约</button>
+      <button class="btn btn-ghost" id="btnReserve" type="button">我要预约</button>
+      <button class="btn" id="btnBuy" type="button">立即购买</button>
     </div>
   </div>
 
@@ -104,7 +119,6 @@
 </div>
 
 <script src="js/api.js"></script>
-<script src="js/mock.js"></script>
 <script src="js/product.js"></script>
 </body>
 </html>

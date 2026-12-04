@@ -16,4 +16,5 @@ public interface IReviewService extends IService<Review> {
     Result reply(Long id, String content);
 
     Result listBySeller(Long sellerId, Integer page, Integer size);
+
 }

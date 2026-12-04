@@ -130,6 +130,24 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         return Result.success(list);
     }
 
+    @Override
+    public Result myFavoriteProducts() {
+        //todo
+        return null;
+    }
+
+    @Override
+    public Result addFavorite(Long productId) {
+        //todo
+        return null;
+    }
+
+    @Override
+    public Result deleteFavorite(Long productId) {
+        //todo
+        return null;
+    }
+
     // ==================== 卖家：增删改 ====================
 
     @Override
@@ -279,7 +297,7 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
     }
 
     @Override
-    public Result reonline(Long id) {
+    public Result reOnline(Long id) {
         Product product = getById(id);
         if (product == null) {
             return Result.fail("商品不存在");
@@ -355,6 +373,13 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         record(id, "REJECTED", reason);
         return Result.success(status(id));
     }
+
+    @Override
+    public Result sellerProducts(Long sellerId) {
+        //todo
+        return null;
+    }
+
 
     // ==================== 私有方法 ====================
 

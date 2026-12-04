@@ -49,6 +49,16 @@
       return { code: res.status, message: '服务返回异常（HTTP ' + res.status + '）', data: null };
     }
 
+    // 登录态失效：清 token 并回登录页（不再静默失败）
+    if (json && json.success === false && typeof json.errMessage === 'string'
+        && /请先登录|登录已过期|登录凭证无效|无权访问/.test(json.errMessage)) {
+      clearSession();
+      if (!/login\.html/.test(location.pathname)) {
+        const back = location.pathname.replace(/^\//, '') + location.search;
+        location.replace('/login.html?next=' + encodeURIComponent(back));
+      }
+    }
+
     // 后端统一体：{ success, errMessage, data, total }
     if (json && typeof json.success === 'boolean') {
       return {
@@ -65,12 +75,15 @@
   const post = (p, b) => request('POST', p, b === undefined ? {} : b);
   const put = (p, b) => request('PUT', p, b === undefined ? {} : b);
   const del = (p, b) => request('DELETE', p, b);
+  // 过滤空值与非有限数字（页面初始的 NaN 会污染查询串）
   const qs = (o) => {
     const parts = [];
     Object.keys(o || {}).forEach((k) => {
-      if (o[k] !== undefined && o[k] !== null && o[k] !== '') {
-        parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(o[k]));
-      }
+      const v = o[k];
+      if (v === undefined || v === null || v === '') return;
+      if (typeof v === 'number' && !Number.isFinite(v)) return;
+      if (typeof v === 'string' && (v === 'NaN' || v === 'undefined')) return;
+      parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(v));
     });
     return parts.length ? '?' + parts.join('&') : '';
   };
@@ -132,7 +145,9 @@
     if (r.code !== 0) return r;
     const list = (r.data || []).map((p) => ({
       id: p.productId, title: p.title, price: p.price, category: p.category,
-      cover: p.cover, views: p.viewCount || 0, status: 'PUBLISHED', seller: p.sellerNickname,
+      categoryText: api.categories[p.category] || '其他',
+      cover: p.cover, views: p.viewCount || 0, status: p.status || 'PUBLISHED',
+      seller: p.sellerNickname || '',
     }));
     return { code: 0, message: 'ok', data: { list, total: r.total } };
   };
@@ -225,6 +240,25 @@
     return { code: 0, message: 'ok', data: { list, total: r.total } };
   };
 
+  api.createOrder = (payload) => post('/orders', payload);
+
+  api.myReservations = async (status) => {
+    const r = await get('/reservations/mine' + qs({ status }));
+    if (r.code !== 0) return r;
+    const list = (r.data || []).map((x) => ({
+      reservationId: x.reservationId,
+      productId: x.productId,
+      title: x.title,
+      price: x.price,
+      status: x.status,
+      createTime: (x.createTime || '').replace('T', ' ').slice(0, 16),
+      orderId: x.orderId,
+      closeReason: x.closeReason,
+    }));
+    return { code: 0, message: 'ok', data: { list } };
+  };
+
+  api.productReviews = (page, size) => get('/reviews' + qs({ page, size }));
   api.getOrder = (no) => get('/orders/' + no);
 
   api.payOrder = (no, mockResult, requestId) =>

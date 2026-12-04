@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的预约 · 二手交易</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="m">
+
+<div class="phone">
+
+  <div class="detail-head">
+    <button class="icon-btn" id="back" type="button" aria-label="返回">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+    </button>
+    <div class="title-line">我的预约</div>
+  </div>
+
+  <div class="scroll">
+    <div class="chips" id="chips"></div>
+    <div class="list" id="resvList"></div>
+    <div class="empty" id="resvEmpty" style="display:none">
+      <div class="ico">📅</div>
+      <p>还没有预约记录</p>
+      <span>在商品详情页点「我要预约」发起预约</span>
+      <button class="btn" id="goHome" type="button">去逛逛</button>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+
+<script src="js/api.js"></script>
+<script src="js/reservation.js"></script>
+</body>
+</html>

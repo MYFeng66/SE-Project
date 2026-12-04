@@ -9,7 +9,7 @@ import java.util.Map;
 /** 退款处理（买家申请入口在 OrderController，这里只放卖家与管理员动作） */
 @RestController
 @RequestMapping("/refunds")
-publicRefundController {
+public class RefundController {
 
     private final IOrderService orderService;
 
