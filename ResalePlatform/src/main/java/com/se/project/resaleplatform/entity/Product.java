@@ -8,6 +8,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -39,10 +41,41 @@ public class Product implements Serializable {
     private Long sellerId;
 
     /**
+     *  卖家昵称
+     * */
+    @TableField(exist = false)
+    private String sellerNickname;
+
+    /**
+     *  卖家头像
+     * */
+    @TableField(exist = false)
+    private String sellerAvatarUrl;
+
+    /**
      * 标题
      */
     @TableField("title")
     private String title;
+
+    /**
+     *  封面
+     * */
+    @TableField(exist = false)
+    private String cover;            // 封面（第一张图）
+
+    /**
+     *  完整图片集
+     * */
+    @TableField(exist = false)
+    private List<String> images;     // 详情图，按 sort_no
+
+    /**
+     *  是否可预约
+     * */
+    @TableField(exist = false)
+    private Boolean canBeReserved;   // 仅 PUBLISHED 可预约
+
 
     /**
      * 描述

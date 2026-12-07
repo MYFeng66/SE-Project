@@ -58,4 +58,6 @@ public interface IUserService extends IService<User> {
 
     /** 邀请码列表 */
     Result listInvites();
+
+    Result getSellerProfile(Long id);
 }

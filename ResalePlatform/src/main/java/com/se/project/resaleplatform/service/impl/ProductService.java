@@ -93,20 +93,18 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         product.setViewCount(product.getViewCount() == null ? 1 : product.getViewCount() + 1);
         updateById(product);
 
-        Map<String, Object> data = card(product);
-        data.put("description", product.getDescription());
-        data.put("status", product.getStatus());
-        data.put("rejectReason", product.getRejectReason());
-        data.put("images", imageUrls(id));
-        data.put("canBeReserved", "PUBLISHED".equals(product.getStatus()));
         User seller = userMapper.selectById(product.getSellerId());
-        if (seller == null){
+        if (seller == null) {
             return Result.fail("卖家不存在");
         }
-        data.put("sellerId", seller.getId());
-        data.put("sellerNickname", seller.getNickname());
-        data.put("avatar", seller.getAvatarUrl());
-        return Result.success(data);
+        product.setSellerNickname(seller.getNickname());
+        product.setSellerAvatarUrl(seller.getAvatarUrl());
+
+        product.setCover(firstImage(id));
+        product.setImages(imageUrls(id));
+        product.setCanBeReserved("PUBLISHED".equals(product.getStatus()));
+
+        return Result.success(product);
     }
 
     @Override
@@ -399,8 +397,13 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         List<Product> products = lambdaQuery()
                 .eq(Product::getSellerId, sellerId)
                 .eq(Product::getDeleted, false)
+                .eq(Product::getStatus, "PUBLISHED")
                 .orderByDesc(Product::getCreateTime)
                 .list();
+        products.forEach(product -> {
+            product.setCover(firstImage(product.getId()));
+            product.setImages(imageUrls(product.getId()));
+        });
         return Result.success(products);
     }
 

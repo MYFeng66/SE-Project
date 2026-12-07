@@ -12,13 +12,7 @@
 
   <div class="detail-head">
     <div class="title-line">我的</div>
-    <div style="margin-left:auto;display:flex;gap:8px">
-      <button class="icon-btn" id="btnCs" type="button" aria-label="联系客服" title="联系客服">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
-          <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
-        </svg>
-      </button>
+    <div style="margin-left:auto">
       <button class="icon-btn" id="btnSettings" type="button" aria-label="设置" title="设置">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3.2"></circle>
@@ -30,39 +24,55 @@
 
   <div class="scroll">
     <!-- 资料卡 -->
-    <div class="card-d" style="margin:12px var(--sp-page) 0;padding:18px 16px">
-      <div style="display:flex;align-items:center;gap:14px">
+    <div class="me-hero">
+      <div class="me-hero-row">
         <div id="avatar" class="me-avatar">—</div>
-        <div style="flex:1">
-          <div id="nickname" style="font-size:16px;font-weight:600">加载中…</div>
-          <div id="phone" style="font-size:12px;color:var(--c-text-3);margin-top:2px">—</div>
+        <div class="me-hero-info">
+          <div id="nickname" class="me-name">加载中…</div>
+          <div id="phone" class="me-phone">—</div>
         </div>
-        <span id="roleBadge" class="badge purple">—</span>
+        <span id="roleBadge" class="badge">—</span>
       </div>
-      <button class="btn-s" id="editProfile" style="margin-top:14px;width:100%">编辑资料</button>
+      <button class="btn-s me-edit" id="editProfile" type="button">编辑资料</button>
     </div>
 
-    <!-- 入口 -->
-    <div class="card-d" style="margin:12px var(--sp-page) 0;padding:6px 14px">
-      <a href="my.html" class="kv" style="text-decoration:none;color:inherit;padding:14px 0;display:flex;justify-content:space-between">
-        <span>我的商品</span><b>›</b>
-      </a>
-      <a href="order.html" class="kv" style="text-decoration:none;color:inherit;padding:14px 0;display:flex;justify-content:space-between;border-top:1px solid var(--c-line)">
-        <span>我的订单</span><b>›</b>
-      </a>
-      <a href="favorite.html" class="kv" style="text-decoration:none;color:inherit;padding:14px 0;display:flex;justify-content:space-between;border-top:1px solid var(--c-line)">
-        <span>我的收藏</span><b>›</b>
-      </a>
-      <a href="reservation.html" class="kv" style="text-decoration:none;color:inherit;padding:14px 0;display:flex;justify-content:space-between;border-top:1px solid var(--c-line)">
-        <span>我的预约</span><b>›</b>
-      </a>
-      <a href="publish.html" class="kv" style="text-decoration:none;color:inherit;padding:14px 0;display:flex;justify-content:space-between;border-top:1px solid var(--c-line)">
-        <span>发布闲置</span><b>›</b>
-      </a>
+    <!-- 我的交易：我买到的 / 我卖出的 -->
+    <div class="me-group">
+      <div class="me-group-title">我的交易</div>
+      <div class="me-group-card">
+        <a class="me-entry" href="order.html?view=buyer">
+          <span class="me-entry-ico buy">🧾</span>
+          <span class="me-entry-text"><b>我买到的</b><small>购买订单、支付与退款进度</small></span>
+          <span class="me-entry-arrow">›</span>
+        </a>
+        <a class="me-entry" href="order.html?view=seller">
+          <span class="me-entry-ico sell">💰</span>
+          <span class="me-entry-text"><b>我卖出的</b><small>待发货订单与交易记录</small></span>
+          <span class="me-entry-arrow">›</span>
+        </a>
+      </div>
     </div>
 
-    <div style="padding:20px var(--sp-page) 0">
-      <button class="btn btn-ghost" id="btnLogout" style="width:100%">退出登录</button>
+    <!-- 我的闲置 -->
+    <div class="me-group">
+      <div class="me-group-title">我的闲置</div>
+      <div class="me-group-card">
+        <a class="me-entry" href="my.html">
+          <span class="me-entry-ico">📦</span>
+          <span class="me-entry-text"><b>我的商品</b><small>管理发布、下架与收到的预约</small></span>
+          <span class="me-entry-arrow">›</span>
+        </a>
+        <a class="me-entry" href="favorite.html">
+          <span class="me-entry-ico">❤️</span>
+          <span class="me-entry-text"><b>我的收藏</b><small>收藏的心仪闲置</small></span>
+          <span class="me-entry-arrow">›</span>
+        </a>
+        <a class="me-entry" href="reservation.html">
+          <span class="me-entry-ico">📮</span>
+          <span class="me-entry-text"><b>我的预约</b><small>我发起的预约记录</small></span>
+          <span class="me-entry-arrow">›</span>
+        </a>
+      </div>
     </div>
 
     <div style="height:20px"></div>
@@ -83,10 +93,6 @@
       </span>
       出闲置
     </a>
-    <a href="order.html">
-      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"></rect><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"></path></svg>
-      订单
-    </a>
     <a href="me.html" class="active">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"></circle><path d="M4.8 20.5c0-3.6 3.2-5.8 7.2-5.8s7.2 2.2 7.2 5.8"></path></svg>
       我的
@@ -100,6 +106,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="js/api.js"></script>
+<script src="js/unread.js"></script>
 <script src="js/me.js"></script>
 </body>
 </html>

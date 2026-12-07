@@ -1,8 +1,8 @@
 /* ==========================================================
    message.js —— 消息（会话列表 + 聊天详情）
    接口：GET  /messages/conversations
-         GET  /messages/conversations/{conversationId}/messages?size=50            首次：最近一页
-         GET  /messages/conversations/{conversationId}/messages?afterId=123        轮询：增量
+         GET  /messages/conversations/{conversationId}/messages?size=50        首次：最近一页
+         GET  /messages/conversations/{conversationId}/messages?size=50        轮询：最近一页（追加新消息 + 同步已读状态）
          GET  /messages/conversations/{conversationId}/messages?beforeId=100&size=20 上滑：更早
          POST /messages/conversations/{conversationId}/messages
          POST /messages/conversations/{conversationId}/read        标记已读
@@ -232,11 +232,20 @@
     return esc((name || '?').slice(0, 1));
   }
 
+  const isMine = (m) => m.senderId != null && meId != null
+    ? String(m.senderId) === String(meId)
+    : !!m.fromMe;
+
+  // 已读标识只显示在自己发出的消息上；客服会话暂无已读接口，不显示
+  function stateHtml(m, mine) {
+    if (!mine || m.isRead == null || (current && current.type === 'CS')) return '';
+    const read = m.isRead === true;
+    return '<span class="chat-state ' + (read ? 'read' : 'unread') + '">' + (read ? '已读' : '未读') + '</span>';
+  }
+
   function rowHtml(m) {
     // 气泡左右只看 sender：发送者是我 → 右侧
-    const mine = m.senderId != null && meId != null
-      ? String(m.senderId) === String(meId)
-      : !!m.fromMe;
+    const mine = isMine(m);
     const peerCs = !!(current && current.type === 'CS');
     const av = mine
       ? '<div class="chat-avatar">' + avatarContent(meAvatar, meNickname, false) + '</div>'
@@ -244,9 +253,10 @@
           avatarContent(peerCs ? '' : (current ? current.avatar : ''), current ? current.name : '', peerCs) +
         '</div>';
     const bubble = '<div class="chat-bubble">' + esc(m.content) +
-        '<div class="chat-time">' + esc(fmtTime(m.createTime)) + '</div>' +
+        '<div class="chat-time">' + esc(fmtTime(m.createTime)) + stateHtml(m, mine) + '</div>' +
       '</div>';
-    return '<div class="chat-row' + (mine ? ' mine' : '') + '">' + (mine ? bubble + av : av + bubble) + '</div>';
+    return '<div class="chat-row' + (mine ? ' mine' : '') + '" data-id="' + msgId(m) + '">' +
+      (mine ? bubble + av : av + bubble) + '</div>';
   }
 
   // 首次进入：只取最近一页
@@ -275,19 +285,52 @@
     threadEl.scrollTop = threadEl.scrollHeight;
   }
 
-  // 轮询：只拉 afterId 之后的新消息，追加渲染
+  function setRowState(row, read) {
+    const stateEl = row.querySelector('.chat-state');
+    if (!stateEl) return;
+    const text = read ? '已读' : '未读';
+    if (stateEl.textContent === text) return;
+    stateEl.textContent = text;
+    stateEl.className = 'chat-state ' + (read ? 'read' : 'unread');
+  }
+
+  // 用最新一页回写自己消息的已读状态；markRead 是一次性全置读，某条已读则更早的也一定已读
+  function syncReadStates(page) {
+    const states = new Map();
+    let minFetchedId = Infinity;
+    let readMaxId = 0;
+    page.forEach((m) => {
+      const mid = msgId(m);
+      states.set(mid, m.isRead === true);
+      if (mid < minFetchedId) minFetchedId = mid;
+      if (isMine(m) && m.isRead === true && mid > readMaxId) readMaxId = mid;
+    });
+    threadEl.querySelectorAll('.chat-row.mine[data-id]').forEach((row) => {
+      const rid = Number(row.dataset.id);
+      let read;
+      if (states.has(rid)) read = states.get(rid);
+      else if (readMaxId && rid < minFetchedId) read = true;
+      else return;
+      setRowState(row, read);
+    });
+  }
+
+  // 轮询：拉最近一页——追加新消息，同时回写已有消息的已读状态（afterId 拉不到旧消息的状态变化）
   async function pollNew() {
     if (!current || thread.polling) return;
     if (thread.lastId == null) { await openThread(); return; }
 
     thread.polling = true;
     const cid = current.id, ctype = current.type;
-    const r = await fetchThread({ afterId: thread.lastId });
+    const r = await fetchThread({ size: PAGE });
     thread.polling = false;
     if (!current || current.id !== cid || current.type !== ctype) return;
     if (r.code !== 0) return;
 
-    const list = extractList(r.data).filter((m) => msgId(m) > thread.lastId);
+    const page = extractList(r.data);
+    syncReadStates(page);
+
+    const list = page.filter((m) => msgId(m) > thread.lastId);
     if (!list.length) return;
     const atBottom = threadEl.scrollHeight - threadEl.scrollTop - threadEl.clientHeight < 40;
     const empty = threadEl.querySelector('.chat-empty');

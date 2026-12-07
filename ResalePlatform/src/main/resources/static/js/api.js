@@ -135,6 +135,9 @@
 
   api.me = () => get('/auth/me');
 
+  // 公开的用户资料（卖家主页等），契约：GET /users/{id} → { userId, nickname, avatarUrl }
+  api.getUser = (id) => get('/users/' + encodeURIComponent(id));
+
   // 修改个人资料，契约：POST /auth/profile { nickname, avatarUrl }
   api.updateProfile = (data) => post('/auth/profile', data);
 
@@ -243,11 +246,12 @@
     return {
       code: 0, message: 'ok',
       data: {
-        id: p.productId, title: p.title, price: p.price, description: p.description,
+        id: p.id, title: p.title, price: p.price, description: p.description,
         category: p.category, categoryText: api.categories[p.category],
         cover: p.cover, images: p.images || [], views: p.viewCount || 0,
         status: p.status, canBeReserved: p.canBeReserved, seller: p.sellerNickname,
-        sellerId: p.sellerId, sellerAvatar: p.avatar || null,
+        sellerId: p.sellerId, sellerAvatar: p.sellerAvatarUrl || null,
+        rejectReason: p.rejectReason || '',
       },
     };
   };

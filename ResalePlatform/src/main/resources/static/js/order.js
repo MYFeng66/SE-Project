@@ -1,5 +1,5 @@
 /* ==========================================================
-   order.js —— 订单列表 + 订单详情（真实接口）
+   order.js —— 我的交易：我买到的 / 我卖出的 + 订单详情
    列表：GET /orders?view=buyer|seller
    详情：GET /orders/{orderNo}
    动作：POST /orders/{no}/pay|cancel|ship|receive|refund
@@ -21,6 +21,11 @@
     TO_REVIEW: '待评价', REVIEWED: '已评价', CANCELLED: '已取消',
     REFUNDING: '退款中', REFUNDED: '已退款',
   };
+  const STATUS_TEXT_SELLER = {
+    UNPAID: '待买家付款', PAID: '待发货', SHIPPED: '已发货', FINISHED: '已完成',
+    TO_REVIEW: '已完成', REVIEWED: '已完成', CANCELLED: '已取消',
+    REFUNDING: '买家退款中', REFUNDED: '已退款',
+  };
   const TIP = {
     UNPAID: '请在订单有效期内完成付款',
     PAID: '已付款，等待卖家发货',
@@ -31,6 +36,16 @@
     REFUNDED: '退款已完成',
     CANCELLED: '订单已取消，商品已恢复可售',
   };
+  const TIP_SELLER = {
+    UNPAID: '等待买家完成付款',
+    PAID: '买家已付款，请尽快发货',
+    SHIPPED: '已发货，等待买家确认收货',
+    FINISHED: '交易完成，感谢你的服务',
+    REVIEWED: '交易完成，感谢你的服务',
+    REFUNDING: '买家申请退款，请尽快处理',
+    REFUNDED: '退款已完成',
+    CANCELLED: '订单已取消，商品已恢复可售',
+  };
   const HEAD_CLASS = {
     UNPAID: '', PAID: '', SHIPPED: '', FINISHED: 'done', TO_REVIEW: 'warn',
     REVIEWED: 'done', CANCELLED: 'off', REFUNDING: 'warn', REFUNDED: 'done',
@@ -38,10 +53,13 @@
 
   const params = new URLSearchParams(location.search);
   let orderNo = params.get('no');
-  let view = 'orders';            // orders | resv
+  let view = params.get('view') === 'seller' ? 'seller' : 'buyer';
   const seg = document.getElementById('seg');
   let detail = null;
   const scrollEl = document.querySelector('.scroll');
+
+  const statusText = (s) => (view === 'seller' ? STATUS_TEXT_SELLER[s] : STATUS_TEXT[s]) || s;
+  const tipText = (s) => (view === 'seller' ? TIP_SELLER[s] : TIP[s]) || '';
 
   function toast(msg, ms) {
     el.toast.textContent = msg;
@@ -55,96 +73,48 @@
 
   const fmt = (t) => (t || '').replace('T', ' ').slice(0, 16);
 
-  function toLogin() {
-    location.replace('login.html?next=' + encodeURIComponent('order.html'));
-  }
-
-  /* ==================== 我的预约 ==================== */
-  const RESV_TEXT = { WAITING: '待确认', CONFIRMED: '已确认', CANCELLED: '已取消', CLOSED: '已关闭' };
-
-  async function renderReservations() {
-    el.headTitle.textContent = '我的预约';
-    el.statusHead.style.display = 'none';
-    el.actionFoot.innerHTML = '';
-
-    const res = await api.myReservations();
-    if (res.code !== 0) {
-      scrollEl.innerHTML = `<div class="empty"><div class="ico">🗂️</div><p>${res.message}</p></div>`;
-      if (seg) seg.style.display = '';
-      return;
-    }
-    const list = res.data.list || [];
-    if (!list.length) {
-      scrollEl.innerHTML = `
-        <div class="empty"><div class="ico">📮</div><p>还没有预约</p>
-        <span>在商品详情页点击「我要预约」</span>
-        <button class="btn" onclick="location.href='home.html'">去逛逛</button></div>`;
-      if (seg) seg.style.display = '';
-      return;
-    }
-
-    const rows = list.map((r) => `
-      <div class="row-card">
-        <div class="row-main">
-          <div class="row-thumb">📮</div>
-          <div class="row-info">
-            <div class="row-title">${r.title || '商品 ' + r.productId}</div>
-            <div class="row-sub">
-              <span class="badge ${r.status === 'WAITING' ? 'orange' : r.status === 'CONFIRMED' ? 'green' : 'gray'}">${RESV_TEXT[r.status] || r.status}</span>
-              <span>${r.createTime || ''}</span>
-            </div>
-            <div class="row-price">¥${r.price || '—'}</div>
-          </div>
-        </div>
-        ${r.status === 'WAITING'
-          ? `<div class="row-actions">
-               <button class="btn-s" data-resv-cancel="${r.reservationId}">取消预约</button>
-               <button class="btn-s primary" data-resv-open="${r.productId}">查看商品</button>
-             </div>`
-          : `<div class="row-actions">
-               <button class="btn-s primary" data-resv-open="${r.productId}">查看商品</button>
-             </div>`}
-      </div>`).join('');
-
-    const segHtml = seg ? seg.outerHTML : '';
-    scrollEl.innerHTML = `<div class="list" style="padding-top:8px">${rows}</div>`;
-    if (seg) seg.style.display = '';
-
-    scrollEl.querySelectorAll('[data-resv-open]').forEach((n) => {
-      n.addEventListener('click', () => (location.href = 'product.html?id=' + n.dataset.resvOpen));
-    });
-    scrollEl.querySelectorAll('[data-resv-cancel]').forEach((n) => {
-      n.addEventListener('click', async () => {
-        const res2 = await api.cancelReservation(n.dataset.resvCancel);
-        if (res2.code !== 0) { toast(res2.message); return; }
-        toast('已取消预约');
-        await renderReservations();
-      });
-    });
-  }
-
   /* ==================== 列表 ==================== */
+  function syncSeg() {
+    if (!seg) return;
+    [...seg.children].forEach((x) => x.classList.toggle('active', x.dataset.view === view));
+  }
+
   async function renderList() {
-        el.headTitle.textContent = '我的订单';
+    el.headTitle.textContent = view === 'seller' ? '我卖出的' : '我买到的';
     el.statusHead.style.display = 'none';
     el.actionFoot.innerHTML = '';
+    syncSeg();
 
-    const res = await api.listOrders(null, 'buyer');
+    const res = await api.listOrders(null, view);
     if (res.code !== 0) {
       scrollEl.innerHTML = `<div class="empty"><div class="ico">🗂️</div><p>${res.message}</p></div>`;
       return;
     }
     const list = res.data.list || [];
     if (!list.length) {
-      scrollEl.innerHTML = `
-        <div class="empty">
-          <div class="ico">🧾</div>
-          <p>还没有订单</p>
-          <span>去首页看看有没有心仪的闲置</span>
-          <button class="btn" onclick="location.href='home.html'">去逛逛</button>
-        </div>`;
+      scrollEl.innerHTML = view === 'seller'
+        ? `<div class="empty">
+             <div class="ico">💰</div>
+             <p>还没有卖出记录</p>
+             <span>发布一件闲置，等待买家下单</span>
+             <button class="btn" onclick="location.href='publish.html'">去发布闲置</button>
+           </div>`
+        : `<div class="empty">
+             <div class="ico">🧾</div>
+             <p>还没有订单</p>
+             <span>去首页看看有没有心仪的闲置</span>
+             <button class="btn" onclick="location.href='home.html'">去逛逛</button>
+           </div>`;
       return;
     }
+
+    const badgeCls = (s) => {
+      if (s === 'UNPAID') return 'orange';
+      if (s === 'CANCELLED') return 'gray';
+      if (s === 'FINISHED' || s === 'REVIEWED' || s === 'REFUNDED') return 'green';
+      if (s === 'REFUNDING') return 'orange';
+      return 'purple';
+    };
 
     const rows = list.map((o) => `
       <div class="row-card" data-no="${o.orderNo}" style="cursor:pointer">
@@ -153,7 +123,7 @@
           <div class="row-info">
             <div class="row-title">${o.title || '订单 ' + o.orderNo}</div>
             <div class="row-sub">
-              <span class="badge ${o.status === 'UNPAID' ? 'orange' : o.status === 'CANCELLED' ? 'gray' : 'purple'}">${STATUS_TEXT[o.status] || o.status}</span>
+              <span class="badge ${badgeCls(o.status)}">${statusText(o.status)}</span>
               <span>${o.createTime || ''}</span>
             </div>
             <div class="row-price">¥${o.price}</div>
@@ -163,20 +133,23 @@
 
     scrollEl.innerHTML = `<div class="list" style="padding-top:8px">${rows}</div>`;
     scrollEl.querySelectorAll('.row-card').forEach((n) => {
-      n.addEventListener('click', () => (location.href = 'order.html?no=' + n.dataset.no));
+      n.addEventListener('click', () => {
+        location.href = 'order.html?view=' + view + '&no=' + n.dataset.no;
+      });
     });
   }
 
   /* ==================== 详情 ==================== */
   async function renderDetail() {
-        el.headTitle.textContent = '订单详情';
+    el.headTitle.textContent = '订单详情';
     el.statusHead.style.display = '';
+    if (seg) seg.parentElement.style.display = 'none';
 
     const res = await api.getOrder(orderNo);
     if (res.code !== 0) {
       scrollEl.innerHTML = `
         <div class="empty"><div class="ico">🗂️</div><p>${res.message || '订单不存在'}</p>
-        <button class="btn" onclick="location.href='order.html'">返回订单列表</button></div>`;
+        <button class="btn" onclick="location.href='order.html?view=${view}'">返回列表</button></div>`;
       el.actionFoot.innerHTML = '';
       return;
     }
@@ -185,8 +158,8 @@
     const first = items[0] || {};
 
     el.statusHead.className = 'status-head ' + (HEAD_CLASS[detail.status] || '');
-    el.sMain.textContent = STATUS_TEXT[detail.status] || detail.status;
-    el.sSub.textContent = TIP[detail.status] || '';
+    el.sMain.textContent = statusText(detail.status);
+    el.sSub.textContent = tipText(detail.status);
 
     el.goodsList.innerHTML = items.map((it) => `
       <div class="row-card" style="margin-bottom:8px">
@@ -214,7 +187,19 @@
   /* ==================== 操作栏 ==================== */
   function renderActions(o) {
     const acts = [];
-    if (o.status === 'UNPAID') {
+    if (view === 'seller') {
+      if (o.status === 'PAID') {
+        acts.push({ k: 'ship', t: '立即发货', primary: true });
+      } else if (o.status === 'UNPAID') {
+        acts.push({ k: 'wait', t: '等待买家付款', disabled: true });
+      } else if (o.status === 'SHIPPED') {
+        acts.push({ k: 'wait', t: '等待买家确认收货', disabled: true });
+      } else if (o.status === 'REFUNDING') {
+        acts.push({ k: 'wait', t: '买家申请退款中', disabled: true });
+      } else {
+        acts.push({ k: 'wait', t: '订单已结束', disabled: true });
+      }
+    } else if (o.status === 'UNPAID') {
       acts.push({ k: 'cancel', t: '取消订单' });
       acts.push({ k: 'pay', t: '去支付', primary: true });
     } else if (o.status === 'PAID') {
@@ -279,6 +264,20 @@
     if (!btn) return;
     const act = btn.dataset.act;
 
+    if (act === 'ship') {
+      openModal(`<h3>确认发货</h3><p>确认已将商品交给买家或送达约定地点？发货后等待买家确认收货。</p>
+        <div class="modal-foot"><button class="btn btn-ghost" id="mC">再想想</button><button class="btn" id="mOk">确认发货</button></div>`);
+      $('mC').onclick = closeModal;
+      $('mOk').onclick = async () => {
+        closeModal();
+        const res = await api.shipOrder(orderNo);
+        if (res.code !== 0) { toast(res.message); return; }
+        toast('已发货，等待买家确认收货');
+        await renderDetail();
+      };
+      return;
+    }
+
     if (act === 'pay') return openPayModal();
 
     if (act === 'review') {
@@ -338,24 +337,22 @@
   });
 
   el.back.addEventListener('click', () => {
-    if (orderNo) location.href = 'order.html';
-    else history.length > 1 ? history.back() : (location.href = 'home.html');
+    if (orderNo) location.href = 'order.html?view=' + view;
+    else history.length > 1 ? history.back() : (location.href = 'me.html');
   });
 
   /* ==================== 启动 ==================== */
   if (seg) {
     seg.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-view]');
-      if (!b) return;
+      if (!b || b.dataset.view === view) return;
       view = b.dataset.view;
-      [...seg.children].forEach((x) => x.classList.toggle('active', x === b));
-      if (view === 'resv') renderReservations();
-      else renderList();
+      history.replaceState(null, '', 'order.html?view=' + view);
+      renderList();
     });
   }
 
   if (orderNo) {
-    if (seg) seg.style.display = 'none';
     renderDetail();
   } else {
     renderList();

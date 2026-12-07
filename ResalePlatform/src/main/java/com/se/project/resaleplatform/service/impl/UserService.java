@@ -363,6 +363,12 @@ public class UserService extends ServiceImpl<UserMapper, User> implements IUserS
         return Result.success(list);
     }
 
+    @Override
+    public Result getSellerProfile(Long id) {
+        User seller = getById(id);
+        return Result.success(seller);
+    }
+
     // ==================== 私有方法 ====================
 
     /**

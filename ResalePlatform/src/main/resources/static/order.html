@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>订单 · 二手交易</title>
+<title>我的交易 · 二手交易</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="m">
@@ -17,13 +17,15 @@
     <div class="title-line" id="headTitle">订单详情</div>
   </div>
 
-  <div class="scroll">
-    <!-- 视图切换：我的订单 / 我的预约 -->
-    <div class="segmented" id="seg" style="margin:12px var(--sp-page) 0">
-      <button data-view="orders" class="active">我的订单</button>
-      <button data-view="resv">我的预约</button>
+  <!-- 视图切换：我买到的 / 我卖出的 -->
+  <div style="padding: 12px var(--sp-page) 0">
+    <div class="segmented" id="seg" style="margin-bottom:0">
+      <button data-view="buyer" class="active">我买到的</button>
+      <button data-view="seller">我卖出的</button>
     </div>
+  </div>
 
+  <div class="scroll">
     <!-- 状态头部 -->
     <div class="status-head" id="statusHead">
       <div class="s-main" id="sMain">待付款</div>
@@ -75,11 +77,7 @@
       </span>
       出闲置
     </a>
-    <a href="order.html" class="active">
-      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"></rect><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"></path></svg>
-      订单
-    </a>
-    <a href="me.html">
+    <a href="me.html" class="active">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"></circle><path d="M4.8 20.5c0-3.6 3.2-5.8 7.2-5.8s7.2 2.2 7.2 5.8"></path></svg>
       我的
     </a>
@@ -90,6 +88,7 @@
 <div class="mask" id="mask"><div class="modal" id="modal"></div></div>
 
 <script src="js/api.js"></script>
+<script src="js/unread.js"></script>
 <script src="js/order.js"></script>
 </body>
 </html>

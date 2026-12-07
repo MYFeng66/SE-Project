@@ -10,8 +10,7 @@
   const el = {
     avatar: $('avatar'), nickname: $('nickname'), phone: $('phone'),
     roleBadge: $('roleBadge'), editProfile: $('editProfile'),
-    btnCs: $('btnCs'), btnSettings: $('btnSettings'),
-    btnLogout: $('btnLogout'), toast: $('toast'), mask: $('mask'), modal: $('modal'),
+    btnSettings: $('btnSettings'), toast: $('toast'), mask: $('mask'), modal: $('modal'),
   };
 
   const ROLE_TEXT = { USER: '普通用户', CUSTOMER_SERVICE: '客服', ADMIN: '管理员' };
@@ -162,13 +161,12 @@
   el.editProfile.addEventListener('click', openEditProfile);
 
   /* ---------- 联系客服：获取/创建客服会话并进入消息页 ---------- */
-  el.btnCs.addEventListener('click', async () => {
-    el.btnCs.disabled = true;
+  async function openCs() {
+    closeModal();
     const r = await api.openCsConversation();
-    el.btnCs.disabled = false;
     if (r.code !== 0) { toast(r.message || '发起客服会话失败'); return; }
     location.href = 'message.html?type=CS';
-  });
+  }
 
   /* ---------- 设置 ---------- */
   el.btnSettings.addEventListener('click', () => {
@@ -176,6 +174,7 @@
       <h3>设置</h3>
       <div class="sheet-list" style="margin:6px 0 0">
         <div class="sheet-item" id="sProfile"><span>编辑资料</span><span>›</span></div>
+        <div class="sheet-item" id="sCs"><span>联系客服</span><span>›</span></div>
         <div class="sheet-item" id="sAbout"><span>关于平台</span><span>›</span></div>
         <div class="sheet-item" id="sLogout"><span style="color:var(--c-danger)">退出登录</span><span>›</span></div>
       </div>
@@ -183,6 +182,7 @@
         <button class="btn btn-ghost" id="sClose">取消</button>
       </div>`);
     $('sProfile').onclick = openEditProfile;
+    $('sCs').onclick = openCs;
     $('sAbout').onclick = () => {
       openModal(`<h3>关于平台</h3>
         <p>校园二手交易平台 v1.0</p>
@@ -199,8 +199,6 @@
     toast('已退出登录');
     setTimeout(() => location.replace('login.html'), 600);
   }
-
-  el.btnLogout.addEventListener('click', doLogout);
 
   load();
 })();
