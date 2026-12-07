@@ -15,11 +15,13 @@ public class AdminStatsController {
         this.statsService = statsService;
     }
 
+    /** 管理端统计：待审核商品、被驳回、已处理举报、封禁用户 */
     @GetMapping("/stats")
     public Result stats() {
         return statsService.adminStats();
     }
 
+    /** 操作日志，可按操作人与操作类型筛选 */
     @GetMapping("/logs")
     public Result logs(@RequestParam(required = false) Long operatorId,
                        @RequestParam(required = false) String type,

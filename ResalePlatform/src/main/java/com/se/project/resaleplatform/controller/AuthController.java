@@ -53,7 +53,7 @@ public class AuthController {
     }
 
     /** 修改个人信息 */
-    @PutMapping("/profile")
+    @PostMapping("/profile")
     public Result updateProfile(@RequestBody ProfileForm form) {
         return userService.updateProfile(form);
     }

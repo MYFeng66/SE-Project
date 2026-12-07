@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: ResalePlatform
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 15MB
   data:
     redis:
       host: 127.0.0.1

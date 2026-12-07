@@ -365,6 +365,13 @@ public class UserService extends ServiceImpl<UserMapper, User> implements IUserS
 
     // ==================== 私有方法 ====================
 
+    /**
+     * 校验短信验证码；校验通过后删除 Redis 中的验证码，防止重复使用。
+     *
+     * @param phone 手机号
+     * @param input 用户输入的验证码
+     * @return 验证码正确且未过期返回 true
+     */
     private boolean verifyCode(String phone, String input) {
         if (!StringUtils.hasText(input)) {
             return false;
@@ -378,6 +385,12 @@ public class UserService extends ServiceImpl<UserMapper, User> implements IUserS
         return true;
     }
 
+    /**
+     * 按角色返回登录后的默认跳转页。
+     *
+     * @param role 用户角色
+     * @return 管理员 /admin.html、客服 /desk.html、其余 /home.html
+     */
     private String redirectOf(String role) {
         if ("ADMIN".equals(role)) {
             return "/admin.html";
@@ -388,6 +401,12 @@ public class UserService extends ServiceImpl<UserMapper, User> implements IUserS
         return "/home.html";
     }
 
+    /**
+     * 生成指定长度的随机邀请码（去掉易混淆字符）。
+     *
+     * @param len 邀请码长度
+     * @return 随机邀请码
+     */
     private String randomCode(int len) {
         String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         StringBuilder sb = new StringBuilder();

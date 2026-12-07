@@ -10,25 +10,41 @@
 
 <div class="phone">
 
-  <div class="detail-head">
-    <div class="title-line">消息</div>
-  </div>
-
-  <div class="scroll">
-    <div class="notice orange" id="msgNotice" style="display:none;margin-top:12px"></div>
-
-    <div class="conv-list" id="convList"></div>
-
-    <div class="empty" id="msgEmpty" style="display:none">
-      <div class="ico">💬</div>
-      <p>还没有消息</p>
-      <span>在商品详情页联系卖家，或联系官方客服</span>
+  <div id="listView" class="list-view">
+    <div class="detail-head">
+      <div class="title-line">消息</div>
     </div>
 
-    <div style="height:16px"></div>
+    <div class="scroll">
+      <div class="notice orange" id="msgNotice" style="display:none;margin-top:12px"></div>
+
+      <div class="conv-list" id="convList"></div>
+
+      <div class="empty" id="msgEmpty" style="display:none">
+        <div class="ico">💬</div>
+        <p>还没有消息</p>
+        <span>在商品详情页联系卖家，或联系官方客服</span>
+      </div>
+
+      <div style="height:16px"></div>
+    </div>
   </div>
 
-  <nav class="tabbar">
+  <div id="chatView" class="chat-view" style="display:none">
+    <div class="detail-head">
+      <button class="icon-btn" id="chatBack" type="button" aria-label="返回">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+      </button>
+      <div class="title-line" id="chatTitle">会话</div>
+    </div>
+    <div class="chat-thread" id="chatThread"></div>
+    <div class="chat-bar">
+      <input class="chat-input" id="chatInput" maxlength="1000" placeholder="输入消息…" autocomplete="off">
+      <button class="btn chat-send" id="chatSend" type="button">发送</button>
+    </div>
+  </div>
+
+  <nav class="tabbar" id="tabbar">
     <a href="home.html">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5.5 9.5V20h13V9.5"></path></svg>
       首页

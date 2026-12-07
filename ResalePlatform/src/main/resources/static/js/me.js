@@ -10,6 +10,7 @@
   const el = {
     avatar: $('avatar'), nickname: $('nickname'), phone: $('phone'),
     roleBadge: $('roleBadge'), editProfile: $('editProfile'),
+    btnCs: $('btnCs'), btnSettings: $('btnSettings'),
     btnLogout: $('btnLogout'), toast: $('toast'), mask: $('mask'), modal: $('modal'),
   };
 
@@ -66,7 +67,7 @@
   }
 
   /* ---------- 编辑资料（昵称 + 头像） ---------- */
-  el.editProfile.addEventListener('click', () => {
+  function openEditProfile() {
     if (!me) { toast('资料尚未加载'); return; }
 
     let avatarUrl = me.avatarUrl || '';
@@ -156,13 +157,50 @@
       closeModal();
       toast('资料已更新');
     });
+  }
+
+  el.editProfile.addEventListener('click', openEditProfile);
+
+  /* ---------- 联系客服：获取/创建客服会话并进入消息页 ---------- */
+  el.btnCs.addEventListener('click', async () => {
+    el.btnCs.disabled = true;
+    const r = await api.openCsConversation();
+    el.btnCs.disabled = false;
+    if (r.code !== 0) { toast(r.message || '发起客服会话失败'); return; }
+    location.href = 'message.html?type=CS';
   });
 
-  el.btnLogout.addEventListener('click', async () => {
+  /* ---------- 设置 ---------- */
+  el.btnSettings.addEventListener('click', () => {
+    openModal(`
+      <h3>设置</h3>
+      <div class="sheet-list" style="margin:6px 0 0">
+        <div class="sheet-item" id="sProfile"><span>编辑资料</span><span>›</span></div>
+        <div class="sheet-item" id="sAbout"><span>关于平台</span><span>›</span></div>
+        <div class="sheet-item" id="sLogout"><span style="color:var(--c-danger)">退出登录</span><span>›</span></div>
+      </div>
+      <div class="modal-foot" style="margin-top:16px">
+        <button class="btn btn-ghost" id="sClose">取消</button>
+      </div>`);
+    $('sProfile').onclick = openEditProfile;
+    $('sAbout').onclick = () => {
+      openModal(`<h3>关于平台</h3>
+        <p>校园二手交易平台 v1.0</p>
+        <p style="font-size:12.5px;color:var(--c-text-3)">仅面向校内同学，交易请当面验货、当面付款。</p>
+        <div class="modal-foot"><button class="btn" id="mOk">知道了</button></div>`);
+      $('mOk').onclick = closeModal;
+    };
+    $('sLogout').onclick = () => { closeModal(); doLogout(); };
+    $('sClose').onclick = closeModal;
+  });
+
+  async function doLogout() {
     await api.logout();
     toast('已退出登录');
     setTimeout(() => location.replace('login.html'), 600);
-  });
+  }
+
+  el.btnLogout.addEventListener('click', doLogout);
 
   load();
 })();

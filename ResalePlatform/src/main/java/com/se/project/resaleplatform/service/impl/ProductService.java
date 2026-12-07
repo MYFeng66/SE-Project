@@ -1,28 +1,16 @@
 package com.se.project.resaleplatform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.se.project.resaleplatform.dto.ProductForm;
 import com.se.project.resaleplatform.dto.Result;
-import com.se.project.resaleplatform.entity.AuditRecord;
-import com.se.project.resaleplatform.entity.OrderInfo;
-import com.se.project.resaleplatform.entity.OrderItem;
-import com.se.project.resaleplatform.entity.Product;
-import com.se.project.resaleplatform.entity.ProductImage;
-import com.se.project.resaleplatform.entity.ProductStatusChange;
-import com.se.project.resaleplatform.entity.Reservation;
-import com.se.project.resaleplatform.entity.User;
-import com.se.project.resaleplatform.mapper.AuditRecordMapper;
-import com.se.project.resaleplatform.mapper.OrderInfoMapper;
-import com.se.project.resaleplatform.mapper.OrderItemMapper;
-import com.se.project.resaleplatform.mapper.ProductImageMapper;
-import com.se.project.resaleplatform.mapper.ProductMapper;
-import com.se.project.resaleplatform.mapper.ProductStatusChangeMapper;
-import com.se.project.resaleplatform.mapper.ReservationMapper;
-import com.se.project.resaleplatform.mapper.UserMapper;
+import com.se.project.resaleplatform.entity.*;
+import com.se.project.resaleplatform.mapper.*;
 import com.se.project.resaleplatform.service.IProductService;
 import com.se.project.resaleplatform.utils.UserHolder;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -43,11 +31,14 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
     private final OrderInfoMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final UserMapper userMapper;
+    private final FavoriteMapper favoriteMapper;
+
+    private final StringRedisTemplate stringRedisTemplate;
 
     public ProductService(ProductImageMapper imageMapper, ProductStatusChangeMapper changeMapper,
                           AuditRecordMapper auditMapper, ReservationMapper reservationMapper,
                           OrderInfoMapper orderMapper, OrderItemMapper orderItemMapper,
-                          UserMapper userMapper) {
+                          UserMapper userMapper, FavoriteMapper favoriteMapper, StringRedisTemplate stringRedisTemplate) {
         this.imageMapper = imageMapper;
         this.changeMapper = changeMapper;
         this.auditMapper = auditMapper;
@@ -55,6 +46,8 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.userMapper = userMapper;
+        this.favoriteMapper = favoriteMapper;
+        this.stringRedisTemplate = stringRedisTemplate;
     }
 
     // ==================== 查询 ====================
@@ -107,7 +100,11 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         data.put("images", imageUrls(id));
         data.put("canBeReserved", "PUBLISHED".equals(product.getStatus()));
         User seller = userMapper.selectById(product.getSellerId());
-        data.put("sellerNickname", seller == null ? null : seller.getNickname());
+        if (seller == null){
+            return Result.fail("卖家不存在");
+        }
+        data.put("sellerId", product.getSellerId());
+        data.put("sellerNickname", seller.getNickname());
         return Result.success(data);
     }
 
@@ -132,20 +129,41 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
 
     @Override
     public Result myFavoriteProducts() {
-        //todo
-        return null;
+        Long userId = UserHolder.requireUserId();
+        List<Favorite> favorites = favoriteMapper
+                .selectList(new LambdaQueryWrapper<Favorite>()
+                .eq(Favorite::getUserId, userId)
+                .orderByDesc(Favorite::getUpdateTime));
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Favorite f : favorites) {
+            Product p = getById(f.getProductId());
+            if (p == null || Boolean.TRUE.equals(p.getDeleted())) {
+                continue;
+            }
+            list.add(card(p));
+        }
+        return Result.success(list);
     }
 
     @Override
     public Result addFavorite(Long productId) {
-        //todo
+        //todo : 需要 redis 处理
+        Long userId = UserHolder.requireUserId();
+        Favorite favorite = new Favorite();
+        favorite.setProductId(productId);
+        favorite.setUserId(userId);
+        favoriteMapper.insert(favorite);
         return null;
     }
 
     @Override
     public Result deleteFavorite(Long productId) {
-        //todo
-        return null;
+        //todo : 需要 redis 处理
+        Long userId = UserHolder.requireUserId();
+        favoriteMapper.delete(new LambdaQueryWrapper<Favorite>()
+                .eq(Favorite::getUserId, userId)
+                .eq(Favorite::getProductId, productId));
+        return Result.success();
     }
 
     // ==================== 卖家：增删改 ====================
@@ -376,13 +394,23 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
 
     @Override
     public Result sellerProducts(Long sellerId) {
-        //todo
-        return null;
+        List<Product> products = lambdaQuery()
+                .eq(Product::getSellerId, sellerId)
+                .eq(Product::getDeleted, false)
+                .orderByDesc(Product::getCreateTime)
+                .list();
+        return Result.success(products);
     }
 
 
     // ==================== 私有方法 ====================
 
+    /**
+     * 校验商品表单：标题、价格、分类必填，图片最多 9 张。
+     *
+     * @param form 商品表单
+     * @return 校验失败返回 fail 响应，通过返回 null
+     */
     private Result validate(ProductForm form) {
         if (form == null || !StringUtils.hasText(form.getTitle())) {
             return Result.fail("商品标题不能为空");
@@ -399,6 +427,12 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         return null;
     }
 
+    /**
+     * 构造商品卡片视图（列表页使用的精简字段，封面取第一张图）。
+     *
+     * @param p 商品实体
+     * @return 商品卡片数据
+     */
     private Map<String, Object> card(Product p) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("productId", p.getId());
@@ -411,6 +445,12 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         return m;
     }
 
+    /**
+     * 查询商品的最新状态，封装为 {status} 结构。
+     *
+     * @param id 商品 id
+     * @return 含 status 的数据（商品不存在时 status 为 null）
+     */
     private Map<String, Object> status(Long id) {
         Product product = getById(id);
         Map<String, Object> data = new LinkedHashMap<>();
@@ -418,6 +458,12 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         return data;
     }
 
+    /**
+     * 查询商品的全部图片 URL，按排序号升序。
+     *
+     * @param productId 商品 id
+     * @return 图片 URL 列表
+     */
     private List<String> imageUrls(Long productId) {
         List<ProductImage> images = imageMapper.selectList(new LambdaQueryWrapper<ProductImage>()
                 .eq(ProductImage::getProductId, productId)
@@ -429,11 +475,23 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         return urls;
     }
 
+    /**
+     * 取商品第一张图片（封面）。
+     *
+     * @param productId 商品 id
+     * @return 封面 URL；无图片时返回 null
+     */
     private String firstImage(Long productId) {
         List<String> urls = imageUrls(productId);
         return urls.isEmpty() ? null : urls.get(0);
     }
 
+    /**
+     * 保存商品图片，按传入顺序写入排序号，空 URL 会被跳过。
+     *
+     * @param productId 商品 id
+     * @param urls      图片 URL 列表，可为 null
+     */
     private void saveImages(Long productId, List<String> urls) {
         if (urls == null) {
             return;
@@ -451,6 +509,14 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         }
     }
 
+    /**
+     * 记录一条商品状态变更日志。
+     *
+     * @param productId 商品 id
+     * @param from      变更前状态，可为 null（如创建）
+     * @param to        变更后状态
+     * @param remark    变更备注
+     */
     private void change(Long productId, String from, String to, String remark) {
         ProductStatusChange c = new ProductStatusChange();
         c.setProductId(productId);
@@ -462,6 +528,13 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         changeMapper.insert(c);
     }
 
+    /**
+     * 记录一条管理员审核日志。
+     *
+     * @param productId 商品 id
+     * @param result    审核结果（APPROVED / REJECTED）
+     * @param reason    审核原因，可为 null
+     */
     private void record(Long productId, String result, String reason) {
         AuditRecord r = new AuditRecord();
         r.setProductId(productId);
@@ -471,6 +544,13 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         auditMapper.insert(r);
     }
 
+    /**
+     * 关闭商品在途（等待中/已确认）的预约。
+     *
+     * @param productId 商品 id
+     * @param reason    关闭原因
+     * @return 关闭的预约数量
+     */
     private int closeReservations(Long productId, String reason) {
         List<Reservation> list = reservationMapper.selectList(new LambdaQueryWrapper<Reservation>()
                 .eq(Reservation::getProductId, productId)
@@ -484,6 +564,12 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         return list.size();
     }
 
+    /**
+     * 取消商品关联的待付款订单。
+     *
+     * @param productId 商品 id
+     * @return 取消的订单数量
+     */
     private int cancelUnpaidOrders(Long productId) {
         List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
                 .eq(OrderItem::getProductId, productId));

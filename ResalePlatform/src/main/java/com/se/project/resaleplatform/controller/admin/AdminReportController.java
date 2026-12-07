@@ -17,16 +17,19 @@ public class AdminReportController {
         this.reportService = reportService;
     }
 
+    /** 举报列表，可按状态筛选 */
     @GetMapping
     public Result list(@RequestParam(required = false) String status) {
         return reportService.list(status);
     }
 
+    /** 处理举报，body 需含 result */
     @PostMapping("/{id}/handle")
     public Result handle(@PathVariable Long id, @RequestBody Map<String, String> body) {
         return reportService.handle(id, body.get("result"));
     }
 
+    /** 驳回举报，body 需含 remark */
     @PostMapping("/{id}/reject")
     public Result reject(@PathVariable Long id, @RequestBody Map<String, String> body) {
         return reportService.reject(id, body.get("remark"));

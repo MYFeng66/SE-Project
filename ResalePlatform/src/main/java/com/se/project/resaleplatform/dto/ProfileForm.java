@@ -8,6 +8,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class ProfileForm {
-    private String Nickname;
+    private String nickname;
     private String avatarUrl;
 }

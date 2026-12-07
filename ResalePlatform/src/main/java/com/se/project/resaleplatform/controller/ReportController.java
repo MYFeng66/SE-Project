@@ -17,6 +17,7 @@ public class ReportController {
         this.reportService = reportService;
     }
 
+    /** 提交举报：body 需含 targetType（PRODUCT/USER）、targetId、reason */
     @PostMapping
     public Result submit(@RequestBody Map<String, Object> body) {
         Object targetId = body.get("targetId");

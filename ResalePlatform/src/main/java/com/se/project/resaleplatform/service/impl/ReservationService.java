@@ -179,6 +179,13 @@ public class ReservationService extends ServiceImpl<ReservationMapper, Reservati
         return Result.success(data);
     }
 
+    /**
+     * 把预约实体转换成前端展示结构。
+     *
+     * @param list      预约列表
+     * @param withBuyer 是否附带买家信息（卖家视角需要）
+     * @return 预约展示数据列表
+     */
     private List<Map<String, Object>> views(List<Reservation> list, boolean withBuyer) {
         List<Map<String, Object>> views = new ArrayList<>();
         for (Reservation r : list) {

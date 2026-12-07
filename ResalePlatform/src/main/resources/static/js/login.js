@@ -50,7 +50,7 @@
     showHint(el.hintCode, false);
   });
 
-  /* ---------- 获取验证码：走 mock，直返并展示 ---------- */
+  /* ---------- 获取验证码：演示环境由后端直返并展示 ---------- */
   el.btnCode.addEventListener('click', async () => {
     const phone = el.phone.value.trim();
     if (!/^1\d{10}$/.test(phone)) {

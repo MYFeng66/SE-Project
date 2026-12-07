@@ -1,7 +1,11 @@
 /* ==========================================================
-   message.js —— 消息（QQ 式会话列表：卖家私聊 + 官方客服）
-   接口：GET /messages/conversations（后端待实现）
-   未登录或接口不可用时展示演示会话，便于预览界面
+   message.js —— 消息（会话列表 + 聊天详情）
+   接口：GET  /messages/conversations
+         GET  /messages/conversations/{conversationId}/messages
+         POST /messages/conversations/{conversationId}/messages
+         POST /messages/cs
+         GET  /messages/cs/messages
+         POST /messages/cs/messages
    ========================================================== */
 (function () {
   'use strict';
@@ -10,6 +14,12 @@
   const listEl = $('convList');
   const emptyEl = $('msgEmpty');
   const noticeEl = $('msgNotice');
+  const listView = $('listView');
+  const chatView = $('chatView');
+  const threadEl = $('chatThread');
+  const inputEl = $('chatInput');
+  const sendBtn = $('chatSend');
+  const tabbar = $('tabbar');
 
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESC[c]); }
@@ -22,30 +32,31 @@
     toast._t = setTimeout(() => t.classList.remove('show'), 2000);
   }
 
-  /* 后端未就绪时的演示会话 */
-  const DEMO = [
-    { conversationId: 'cs', type: 'CS', peerName: '官方客服',
-      peerAvatar: '', lastMessage: '您好，退款、申诉等售后问题都可以在这里咨询',
-      lastTime: '刚刚', unread: 1 },
-    { conversationId: 'u7', type: 'SELLER', peerName: '陈同学',
-      peerAvatar: '', lastMessage: '还在的，明天下午三点图书馆门口方便吗？',
-      lastTime: '12:30', unread: 2 },
-    { conversationId: 'u9', type: 'SELLER', peerName: '李同学',
-      peerAvatar: '', lastMessage: '好的，我看看细节图',
-      lastTime: '昨天', unread: 0 },
-    { conversationId: 'u12', type: 'SELLER', peerName: '王同学',
-      peerAvatar: '', lastMessage: '这辆自行车还在吗？',
-      lastTime: '11-30', unread: 0 },
-  ];
+  let meId = null;
+  let chats = [];
+  let current = null;
+  let pollTimer = null;
+
+  const pad2 = (n) => String(n).padStart(2, '0');
+
+  function fmtTime(v) {
+    if (!v) return '';
+    const d = new Date(String(v).replace(' ', 'T'));
+    if (isNaN(d.getTime())) return String(v);
+    const hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    if (d.toDateString() === new Date().toDateString()) return hm;
+    return (d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + hm;
+  }
 
   function convOf(x) {
+    const type = x.type === 'CS' ? 'CS' : 'SELLER';
     return {
-      id: String(x.conversationId == null ? '' : x.conversationId),
-      type: x.type === 'CS' ? 'CS' : 'SELLER',
-      name: x.peerName || x.name || '未知用户',
+      id: String(x.conversationId != null ? x.conversationId : (x.id != null ? x.id : (type === 'CS' ? 'cs' : ''))),
+      type,
+      name: x.peerName || (x.sellerId != null ? '卖家 #' + x.sellerId : (type === 'CS' ? '官方客服' : '未知用户')),
       avatar: x.peerAvatar || x.avatar || '',
       last: x.lastMessage || x.last || '',
-      time: x.lastTime || x.time || '',
+      time: fmtTime(x.lastTime || x.time),
       unread: Number(x.unread) || 0,
     };
   }
@@ -93,9 +104,8 @@
   listEl.addEventListener('click', (e) => {
     const row = e.target.closest('.conv');
     if (!row) return;
-    toast(row.dataset.type === 'CS'
-      ? '客服会话详情接口待接入'
-      : '聊天详情接口待接入，后端实现后可进入对话');
+    const item = chats.find((c) => c.id === row.dataset.id && c.type === row.dataset.type);
+    if (item) openChat(item);
   });
 
   function showNotice(text) {
@@ -103,19 +113,142 @@
     noticeEl.style.display = '';
   }
 
+  function chatUrl(item) {
+    const p = new URLSearchParams();
+    p.set('type', item.type);
+    if (item.type !== 'CS') {
+      p.set('conversationId', item.id);
+      if (item.name) p.set('peerName', item.name);
+    }
+    return 'message.html?' + p.toString();
+  }
+
+  function openChat(item) {
+    current = item;
+    item.unread = 0;
+    listView.style.display = 'none';
+    tabbar.style.display = 'none';
+    chatView.style.display = 'flex';
+    $('chatTitle').textContent = item.name;
+    history.replaceState(null, '', chatUrl(item));
+
+    threadEl.innerHTML = '<div class="chat-empty">加载中…</div>';
+    loadThread();
+    clearInterval(pollTimer);
+    pollTimer = setInterval(loadThread, 5000);
+  }
+
+  function closeChat() {
+    current = null;
+    clearInterval(pollTimer);
+    pollTimer = null;
+    chatView.style.display = 'none';
+    listView.style.display = 'flex';
+    tabbar.style.display = '';
+    history.replaceState(null, '', 'message.html');
+    loadConversations();
+  }
+
+  $('chatBack').addEventListener('click', closeChat);
+
+  async function loadConversations() {
+    const [meRes, r] = await Promise.all([api.me(), api.listConversations()]);
+    if (meRes.code === 0 && meRes.data) meId = meRes.data.userId;
+
+    noticeEl.style.display = 'none';
+    if (r.code !== 0) {
+      listEl.innerHTML = '';
+      emptyEl.style.display = 'none';
+      showNotice(r.message || '消息加载失败，请稍后重试');
+      return;
+    }
+    chats = (Array.isArray(r.data) ? r.data : []).map(convOf);
+    chats.sort((a, b) => (b.type === 'CS' ? 1 : 0) - (a.type === 'CS' ? 1 : 0));
+    render(chats);
+  }
+
+  function openFromQuery() {
+    const p = new URLSearchParams(location.search);
+    const qType = (p.get('type') || '').toUpperCase();
+    const qid = p.get('conversationId') || '';
+    if (!qType && !qid) return;
+
+    let item = null;
+    if (qid) item = chats.find((c) => String(c.id) === String(qid) && (!qType || c.type === qType)) || null;
+    if (!item && qType === 'CS') item = chats.find((c) => c.type === 'CS') || null;
+    if (item && p.get('peerName')) item = Object.assign({}, item, { name: p.get('peerName') });
+    if (!item) {
+      if (qType === 'CS') {
+        item = { id: 'cs', type: 'CS', name: '官方客服', avatar: '', last: '', time: '', unread: 0 };
+      } else if (qid) {
+        item = { id: String(qid), type: 'SELLER', name: p.get('peerName') || '会话', avatar: '', last: '', time: '', unread: 0 };
+      }
+    }
+    if (item) openChat(item);
+  }
+
+  async function loadThread() {
+    if (!current) return;
+    const r = current.type === 'CS'
+      ? await api.csMessages(1, 200)
+      : await api.conversationMessages(current.id, 1, 200);
+    if (!current) return;
+    if (r.code !== 0) {
+      threadEl.innerHTML = '<div class="chat-empty">' + esc(r.message || '消息加载失败') + '</div>';
+      return;
+    }
+    const list = Array.isArray(r.data) ? r.data : ((r.data && r.data.list) || []);
+    renderThread(list);
+  }
+
+  function renderThread(list) {
+    if (!list.length) {
+      threadEl.innerHTML = '<div class="chat-empty">暂无消息，发条消息聊聊吧</div>';
+      return;
+    }
+    const atBottom = threadEl.scrollHeight - threadEl.scrollTop - threadEl.clientHeight < 40;
+    threadEl.innerHTML = list.map((m) => {
+      const mine = typeof m.fromMe === 'boolean'
+        ? m.fromMe
+        : (m.senderId != null && meId != null && String(m.senderId) === String(meId));
+      return '<div class="chat-row' + (mine ? ' mine' : '') + '">' +
+        '<div class="chat-bubble">' + esc(m.content) +
+          '<div class="chat-time">' + esc(fmtTime(m.createTime)) + '</div>' +
+        '</div></div>';
+    }).join('');
+    if (atBottom) threadEl.scrollTop = threadEl.scrollHeight;
+  }
+
+  async function sendMessage() {
+    if (!current) return;
+    const text = inputEl.value.trim();
+    if (!text) { toast('请输入消息内容'); return; }
+    if (text.length > 1000) { toast('消息不能超过 1000 字'); return; }
+
+    sendBtn.disabled = true;
+    const r = current.type === 'CS'
+      ? await api.sendCsMessage(text)
+      : await api.sendConversationMessage(current.id, text);
+    sendBtn.disabled = false;
+
+    if (r.code !== 0) { toast(r.message || '发送失败'); return; }
+    inputEl.value = '';
+    await loadThread();
+    threadEl.scrollTop = threadEl.scrollHeight;
+  }
+
+  sendBtn.addEventListener('click', sendMessage);
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); sendMessage(); }
+  });
+
   async function load() {
     if (!api.session.token()) {
-      showNotice('未登录：以下为演示会话，登录并接入接口后显示真实消息');
-      render(DEMO.map(convOf));
+      location.replace('login.html?next=' + encodeURIComponent('message.html'));
       return;
     }
-    const r = await api.listConversations();
-    if (r.code === 0 && Array.isArray(r.data)) {
-      render(r.data.map(convOf));
-      return;
-    }
-    showNotice('消息接口暂未接入：以下为演示会话');
-    render(DEMO.map(convOf));
+    await loadConversations();
+    openFromQuery();
   }
 
   load();

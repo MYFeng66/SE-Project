@@ -481,16 +481,34 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
 
     // ==================== 私有方法 ====================
 
+    /**
+     * 按订单号查询订单。
+     *
+     * @param orderNo 订单号
+     * @return 订单实体，不存在返回 null
+     */
     private OrderInfo byNo(String orderNo) {
         return lambdaQuery().eq(OrderInfo::getOrderNo, orderNo).one();
     }
 
+    /**
+     * 把订单状态封装为 {status} 结构。
+     *
+     * @param order 订单实体
+     * @return 含 status 的数据
+     */
     private Map<String, Object> statusOf(OrderInfo order) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("status", order.getStatus());
         return data;
     }
 
+    /**
+     * 构造订单摘要视图（列表与创建订单返回使用）。
+     *
+     * @param o 订单实体
+     * @return 含 orderNo/status/totalAmount/cover/title/createTime 的数据
+     */
     private Map<String, Object> orderView(OrderInfo o) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("orderNo", o.getOrderNo());
@@ -504,6 +522,12 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
         return m;
     }
 
+    /**
+     * 查询订单项并转换为视图列表。
+     *
+     * @param orderId 订单 id
+     * @return 订单项视图列表（productId/title/cover/price/quantity）
+     */
     private List<Map<String, Object>> items(Long orderId) {
         List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
                 .eq(OrderItem::getOrderId, orderId));
@@ -520,6 +544,11 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
         return list;
     }
 
+    /**
+     * 释放订单涉及的商品：由售罄恢复为已发布。
+     *
+     * @param orderId 订单 id
+     */
     private void releaseProducts(Long orderId) {
         List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
                 .eq(OrderItem::getOrderId, orderId));
@@ -532,6 +561,12 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
         }
     }
 
+    /**
+     * 取商品第一张图片（封面）。
+     *
+     * @param productId 商品 id
+     * @return 封面 URL；无图片时返回 null
+     */
     private String firstImage(Long productId) {
         List<ProductImage> images = imageMapper.selectList(new LambdaQueryWrapper<ProductImage>()
                 .eq(ProductImage::getProductId, productId)
@@ -539,6 +574,11 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
         return images.isEmpty() ? null : images.get(0).getUrl();
     }
 
+    /**
+     * 生成订单号：O + 时间戳 + 4 位随机数。
+     *
+     * @return 新订单号
+     */
     private String nextOrderNo() {
         return "O" + LocalDateTime.now().format(NO_FMT)
                 + String.format("%04d", ThreadLocalRandom.current().nextInt(10000));

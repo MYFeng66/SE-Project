@@ -80,6 +80,14 @@ public class CsTicketService extends ServiceImpl<TicketMapper, Ticket> implement
         return Result.success();
     }
 
+    /**
+     * 构造一条工单消息（发送人取当前登录用户，未登录按 0 处理）。
+     *
+     * @param ticketId 工单 id
+     * @param role     发送人角色（CUSTOMER_SERVICE / SYSTEM 等）
+     * @param content  消息内容
+     * @return 待插入的工单消息实体
+     */
     private TicketMessage message(Long ticketId, String role, String content) {
         TicketMessage m = new TicketMessage();
         m.setTicketId(ticketId);

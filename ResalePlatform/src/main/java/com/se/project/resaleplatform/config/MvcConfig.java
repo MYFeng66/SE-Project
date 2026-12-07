@@ -11,7 +11,7 @@ public class MvcConfig implements WebMvcConfigurer {
 
     private final LoginInterceptor loginInterceptor;
 
-    private static final String BASE = "file:D:/Study/Projects/SEProject/ResalePlatform/";
+    private static final String BASE = "file:D:/Study/Projects/SEProject/ResalePlatform/Pics/";
 
     public MvcConfig(LoginInterceptor loginInterceptor) {
         this.loginInterceptor = loginInterceptor;

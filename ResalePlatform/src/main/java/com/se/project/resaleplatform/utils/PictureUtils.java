@@ -25,7 +25,8 @@ import java.util.UUID;
 public class PictureUtils {
 
     /** 图片保存的根目录（三个子目录都在它下面） */
-    private static final Path BASE = Paths.get("D:/Study/Projects/SEProject/ResalePlatform");
+    private static final Path BASE = Paths.get("D:/Study/Projects/SEProject/ResalePlatform/Pics");
+
     /** 允许的扩展名白名单；不在此列表的文件一律拒绝 */
     private static final Set<String> ALLOWED = Set.of("jpg", "jpeg", "png", "gif", "webp");
 

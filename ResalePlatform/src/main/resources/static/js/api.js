@@ -1,5 +1,5 @@
 /* ==========================================================
-   api.js —— 真实接口层（替代 mock.js）
+   api.js —— 真实接口层
    浏览器 → nginx :80 → /api/* 剥掉前缀 → Spring Boot :8080
    统一返回 { code, message, data }：code === 0 表示成功
    ========================================================== */
@@ -375,8 +375,25 @@
   api.deleteReview = (id) => del('/reviews/' + id);
 
   /* ---------- 消息 ---------- */
-  // 会话列表（卖家私聊 + 客服会话），契约：GET /messages/conversations（后端待实现）
+  // 会话列表（卖家私聊 + 客服会话）：GET /messages/conversations
   api.listConversations = () => get('/messages/conversations');
+
+  // 创建或获取与卖家的会话：sellerId 走查询参数，同一买家与同一卖家复用同一会话
+  api.openConversation = (sellerId) => post('/messages/conversations' + qs({ sellerId }));
+
+  // 会话历史消息 / 发送消息
+  api.conversationMessages = (conversationId, page, size) =>
+    get('/messages/conversations/' + encodeURIComponent(conversationId) + '/messages' + qs({ page, size }));
+
+  api.sendConversationMessage = (conversationId, content) =>
+    post('/messages/conversations/' + encodeURIComponent(conversationId) + '/messages', { content });
+
+  // 客服会话：获取/创建、历史消息、发送
+  api.openCsConversation = () => post('/messages/cs');
+
+  api.csMessages = (page, size) => get('/messages/cs/messages' + qs({ page, size }));
+
+  api.sendCsMessage = (content) => post('/messages/cs/messages', { content });
 
   /* ---------- 管理端 / 客服 ---------- */
   api.adminStats = async () => {

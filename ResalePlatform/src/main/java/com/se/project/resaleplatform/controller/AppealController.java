@@ -17,6 +17,7 @@ public class AppealController {
         this.userService = userService;
     }
 
+    /** 提交封禁申诉，body 需含 reason（不少于 10 字） */
     @PostMapping
     public Result submit(@RequestBody Map<String, String> body) {
         return userService.submitAppeal(body.get("reason"));

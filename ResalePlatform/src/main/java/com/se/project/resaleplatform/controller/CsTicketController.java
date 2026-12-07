@@ -17,16 +17,19 @@ public class CsTicketController {
         this.ticketService = ticketService;
     }
 
+    /** 工单列表，可按状态筛选 */
     @GetMapping
     public Result list(@RequestParam(required = false) String status) {
         return ticketService.list(status);
     }
 
+    /** 客服回复工单 */
     @PostMapping("/{id}/reply")
     public Result reply(@PathVariable Long id, @RequestBody Map<String, String> body) {
         return ticketService.reply(id, body.get("content"));
     }
 
+    /** 转派管理员，remark 选填 */
     @PostMapping("/{id}/forward")
     public Result forward(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
         return ticketService.forward(id, body == null ? null : body.get("remark"));

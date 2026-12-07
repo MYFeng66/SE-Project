@@ -15,6 +15,7 @@ public class StatsController {
         this.statsService = statsService;
     }
 
+    /** 卖家工作台统计：在售商品、待处理预约、待发货、已完成与平均评分 */
     @GetMapping("/stats/seller")
     public Result sellerStats() {
         return statsService.sellerStats();

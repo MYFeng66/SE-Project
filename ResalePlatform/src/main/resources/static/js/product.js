@@ -372,65 +372,30 @@
           : ''}
       </div>`).join('');
   }
-  /* ---------- 联系卖家（会话 UI，绑定当前真实卖家；消息本地存储） ---------- */
+  /* ---------- 联系卖家：创建会话并进入消息页 ---------- */
   let currentProduct = null;
+  let contacting = false;
 
-  const chatKey = () => 'resale.chat.' + (currentProduct ? currentProduct.id : '0');
-  function loadChat() { try { return JSON.parse(localStorage.getItem(chatKey()) || '[]'); } catch (e) { return []; } }
-  function saveChat(list) { localStorage.setItem(chatKey(), JSON.stringify(list)); }
-
-  function openContact() {
+  $('contactBtn').addEventListener('click', async () => {
     if (!currentProduct) { toast('商品信息加载中，请稍候'); return; }
-    const seller = currentProduct.seller || '卖家';
-    const thread = loadChat();
-    const bubbles = thread.length
-      ? thread.map((m) => `
-          <div style="display:flex;${m.from === 'me' ? 'justify-content:flex-end' : ''}">
-            <div style="max-width:78%;padding:8px 12px;border-radius:12px;font-size:13.5px;line-height:1.55;
-              background:${m.from === 'me' ? 'var(--c-primary)' : 'var(--c-bg)'};
-              color:${m.from === 'me' ? '#fff' : 'var(--c-text)'}">
-              ${m.text}
-              <div style="font-size:10px;opacity:.7;margin-top:3px;text-align:${m.from === 'me' ? 'right' : 'left'}">${m.time}</div>
-            </div>
-          </div>`).join('')
-      : `<div style="font-size:13px;color:var(--c-text-3);text-align:center;padding:12px 0">向「${seller}」咨询商品情况</div>`;
+    if (contacting) return;
+    if (!api.session.token()) {
+      location.href = 'login.html?next=' + encodeURIComponent('product.html?id=' + currentProduct.id);
+      return;
+    }
+    if (currentProduct.sellerId == null) { toast('卖家信息缺失，无法发起会话'); return; }
 
-    openModal(`
-      <h3>联系卖家</h3>
-      <div style="display:flex;align-items:center;gap:10px;padding:6px 0">
-        <div class="avatar" style="width:40px;height:40px;font-size:16px">${seller.slice(0, 1)}</div>
-        <div>
-          <div style="font-size:14px;font-weight:500">${seller}</div>
-          <div style="font-size:11px;color:var(--c-text-3)">关于：${currentProduct.title}</div>
-        </div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;max-height:36vh;overflow-y:auto;padding:10px 0;border-top:1px solid var(--c-line)">
-        ${bubbles}
-      </div>
-      <div class="addr-field"><textarea id="chatInput" rows="2" placeholder="想问问卖家什么？"></textarea></div>
-      <div class="modal-foot" style="margin-top:12px">
-        <button class="btn btn-ghost" id="mCancel">关闭</button>
-        <button class="btn" id="mSend">发送</button>
-      </div>`);
-    $('mCancel').onclick = closeModal;
-    $('mSend').onclick = sendChat;
-  }
+    contacting = true;
+    const r = await api.openConversation(currentProduct.sellerId);
+    contacting = false;
+    if (r.code !== 0) { toast(r.message || '发起会话失败'); return; }
 
-  function sendChat() {
-    const text = ($('chatInput').value || '').trim();
-    if (!text) { toast('请输入内容'); return; }
-    const now = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    const time = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate())
-      + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
-    const list = loadChat();
-    list.push({ from: 'me', text, time });
-    saveChat(list);
-    openContact();
-    toast('已发送（本地演示）');
-  }
-
-  $('contactBtn').addEventListener('click', openContact);
+    const cid = r.data && (r.data.conversationId != null ? r.data.conversationId : r.data.id);
+    if (cid == null) { toast('发起会话失败：返回数据缺少会话 id'); return; }
+    location.href = 'message.html?type=SELLER' +
+      '&conversationId=' + encodeURIComponent(cid) +
+      '&peerName=' + encodeURIComponent(currentProduct.seller || '卖家');
+  });
 
   /* ---------- 点击卖家这一行进入卖家主页 ---------- */
   document.querySelector('.seller').addEventListener('click', (e) => {
