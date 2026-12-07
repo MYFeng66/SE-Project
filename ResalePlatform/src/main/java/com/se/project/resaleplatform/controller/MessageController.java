@@ -25,8 +25,8 @@ public class MessageController {
     }
 
     @PostMapping("/conversations")
-    public Result openConversation(@RequestParam("sellerId") Long sellerId) {
-        return messageService.openConversation(sellerId);
+    public Result openConversation(@RequestParam("receiverId") Long receiverId) {
+        return messageService.openConversation(receiverId);
     }
 
     /** 获取历史消息 */
@@ -42,5 +42,10 @@ public class MessageController {
     @PostMapping("/conversations/{conversationId}/messages")
     public Result sendMessages(@PathVariable Long conversationId, @RequestBody MessageDTO messageDTO) {
         return messageService.sendMessages(conversationId, messageDTO.getContent());
+    }
+
+    @PostMapping("/conversations/{conversationId}/read")
+    public Result markRead(@PathVariable Long conversationId) {
+        return messageService.markRead(conversationId);
     }
 }

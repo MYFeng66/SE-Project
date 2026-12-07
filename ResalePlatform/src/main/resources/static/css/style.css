@@ -700,6 +700,20 @@ body.m .phone { height: 100vh; min-height: 0; }
 .chat-empty { margin: auto; font-size: 13px; color: var(--c-text-3); }
 .chat-row { display: flex; }
 .chat-row.mine { justify-content: flex-end; }
+.chat-avatar {
+  width: 36px; height: 36px; flex: none;
+  border-radius: 50%; overflow: hidden;
+  background: var(--c-primary-light); color: var(--c-primary);
+  font-size: 14px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.chat-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.chat-avatar svg { width: 21px; height: 21px; }
+.chat-avatar.cs { background: linear-gradient(135deg, #FF9F43, #FFC46B); color: #fff; }
+.chat-row .chat-avatar { align-self: flex-start; margin-right: 8px; }
+.chat-row.mine .chat-avatar { margin-right: 0; margin-left: 8px; }
+.detail-head .chat-avatar { width: 30px; height: 30px; font-size: 12px; }
+.detail-head .chat-avatar svg { width: 18px; height: 18px; }
 .chat-bubble {
   max-width: 78%; padding: 9px 12px;
   border-radius: var(--r-input);

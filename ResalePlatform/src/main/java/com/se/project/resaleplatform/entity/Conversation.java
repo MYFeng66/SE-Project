@@ -25,24 +25,36 @@ public class Conversation implements Serializable {
     private Long id;
 
     /**
-     * 用户 id
+     * 用户 A id
      */
-    @TableField("buyer_id")
-    private Long userId;
+    @TableField("user_a_id")
+    private Long userAId;
 
     /**
-     * 卖家 id
+     * 用户B id
      */
-    @TableField("seller_id")
-    private Long sellerId;
+    @TableField("user_b_id")
+    private Long userBId;
 
-    /**卖家昵称*/
+    /**当前用户昵称*/
     @TableField(exist = false)
-    private String sellerNickname;
+    private String senderNickname;
 
-    /**卖家头像 url*/
+    /**当前用户头像 url*/
     @TableField(exist = false)
-    private String sellerAvatarUrl;
+    private String senderAvatarUrl;
+
+    /**对方昵称*/
+    @TableField(exist = false)
+    private String receiverNickname;
+
+    /**对方头像 url*/
+    @TableField(exist = false)
+    private String receiverAvatarUrl;
+
+    /**未读消息数 */
+    @TableField(exist = false)
+    private Long unread;
 
     /**
      * 最后一条信息
@@ -62,4 +74,5 @@ public class Conversation implements Serializable {
      */
     @TableField("create_time")
     private LocalDateTime createTime;
+
 }

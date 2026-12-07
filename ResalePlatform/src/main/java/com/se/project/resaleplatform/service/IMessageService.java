@@ -16,5 +16,7 @@ public interface IMessageService extends IService<Message> {
     /** 发送消息 */
     Result sendMessages(Long conservationId, String content);
 
-    Result openConversation(Long sellerId);
+    Result openConversation(Long receiverId);
+
+    Result markRead(Long conversationId);
 }

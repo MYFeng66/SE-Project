@@ -376,8 +376,8 @@
   // 会话列表（卖家私聊 + 客服会话）：GET /messages/conversations
   api.listConversations = () => get('/messages/conversations');
 
-  // 创建或获取与卖家的会话：sellerId 走查询参数，同一买家与同一卖家复用同一会话
-  api.openConversation = (sellerId) => post('/messages/conversations' + qs({ sellerId }));
+  // 创建或获取与对方的会话：receiverId = 对方用户 id（发送方由登录态推断），同一对用户复用同一会话
+  api.openConversation = (receiverId) => post('/messages/conversations' + qs({ receiverId }));
 
   // 会话历史消息：游标增量（size=最近一页 / afterId=新消息 / beforeId=更早一页）
   api.conversationMessages = (conversationId, opts) =>
@@ -385,6 +385,10 @@
 
   api.sendConversationMessage = (conversationId, content) =>
     post('/messages/conversations/' + encodeURIComponent(conversationId) + '/messages', { content });
+
+  // 标记会话已读：进入会话、轮询拉到新消息时调用；后端把接收者为当前用户的消息置为已读
+  api.markConversationRead = (conversationId) =>
+    post('/messages/conversations/' + encodeURIComponent(conversationId) + '/read');
 
   // 客服会话：获取/创建、历史消息、发送
   api.openCsConversation = () => post('/messages/cs');

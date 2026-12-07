@@ -1,6 +1,7 @@
 package com.se.project.resaleplatform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.conditions.query.QueryChainWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.se.project.resaleplatform.dto.Result;
@@ -40,30 +41,46 @@ public class MessageService extends ServiceImpl<MessageMapper, Message> implemen
 
     @Override
     public Result getConversations() {
-        Long userId = UserHolder.getUserId();
+        //当前用户是发送者
+        Long senderId = UserHolder.getUserId();
         List<Conversation> conversations = conversationMapper.selectList(
                 new LambdaQueryWrapper<Conversation>()
-                .eq(Conversation::getUserId, userId));
+                        .eq(Conversation::getUserAId, senderId)
+                        .or()
+                        .eq(Conversation::getUserBId, senderId));
+        //买卖家同一个会话页面
         conversations.forEach(conversation -> {
-            User seller = userService.getById(conversation.getSellerId());
-
-            //倒序取最新消息
-            Message lastMessage = getOne(
-                    new LambdaQueryWrapper<Message>()
-                            .eq(Message::getConversationId, conversation.getId())
-                            .orderByDesc(Message::getId)
-                            .last("limit 1"));
-
-            conversation.setSellerNickname(seller.getNickname());
-            conversation.setSellerAvatarUrl(seller.getAvatarUrl());
-
-            if (lastMessage != null) {
-                conversation.setLastMessage(lastMessage.getContent());
-                conversation.setLastTime(lastMessage.getCreateTime());
-            }
+            Long receiverId = (senderId.equals(conversation.getUserAId()))?
+                    conversation.getUserBId():conversation.getUserAId();
+            getConversationProfile(conversation, senderId, receiverId);
         });
-
         return Result.success(conversations);
+    }
+
+    private void getConversationProfile(Conversation conversation, Long senderId, Long receiverId){
+        User receiver = userService.getById(receiverId);
+        conversation.setReceiverNickname(receiver.getNickname());
+        conversation.setReceiverAvatarUrl(receiver.getAvatarUrl());
+
+        //倒序取最新消息
+        Message lastMessage = getOne(
+                new LambdaQueryWrapper<Message>()
+                        .eq(Message::getConversationId, conversation.getId())
+                        .orderByDesc(Message::getId)
+                        .last("limit 1"));
+
+        //没有发过信息
+        if (lastMessage != null) {
+            conversation.setLastMessage(lastMessage.getContent());
+            conversation.setLastTime(lastMessage.getCreateTime());
+        }
+
+        //统计未读消息，当前用户作为 receiver
+        long unread = count(new LambdaQueryWrapper<Message>()
+                .eq(Message::getReceiverId, senderId)
+                .eq(Message::getConversationId, conversation.getId())
+                .eq(Message::getIsRead, false));
+        conversation.setUnread(unread);
     }
 
     @Override
@@ -88,38 +105,44 @@ public class MessageService extends ServiceImpl<MessageMapper, Message> implemen
 
     @Override
     public Result sendMessages(Long conversationId, String content) {
-        Long userId = UserHolder.getUserId();
+        Long senderId = UserHolder.getUserId();
         Conversation conversation = conversationMapper.selectById(conversationId);
-        Long sellerId = conversation.getSellerId();
+        Long receiverId = (senderId.equals(conversation.getUserAId()))?
+                conversation.getUserBId():conversation.getUserAId();
         Message message = new Message();
         message.setConversationId(conversationId);
-        message.setSenderId(userId);
+        message.setSenderId(senderId);
         message.setContent(content);
-        message.setReceiverId(sellerId);
+        message.setReceiverId(receiverId);
+        message.setIsRead(false);
         save(message);
         return Result.success();
     }
 
     @Override
-    public Result openConversation(Long sellerId) {
-        Long userId = UserHolder.getUserId();
+    public Result openConversation(Long receiverId) {
+        Long senderId = UserHolder.getUserId();
 
-        if (sellerId.equals(userId)) {
+        if (receiverId.equals(senderId)) {
             return Result.fail("不能与自己进行对话");
         }
 
         //1. 有则复用
         Conversation conversation = conversationMapper.selectOne(
                 new LambdaQueryWrapper<Conversation>()
-                .eq(Conversation::getUserId, userId)
-                .eq(Conversation::getSellerId, sellerId));
+                        .and(w ->
+                                w.eq(Conversation::getUserAId, senderId)
+                                .eq(Conversation::getUserBId, receiverId))
+                        .or(w ->
+                                w.eq(Conversation::getUserAId, receiverId)
+                                .eq(Conversation::getUserBId, senderId)));
         if (conversation != null) {
             return Result.success(conversation);
         }
         //2. 无则创建
         conversation = new Conversation();
-        conversation.setUserId(userId);
-        conversation.setSellerId(sellerId);
+        conversation.setUserAId(senderId);
+        conversation.setUserBId(receiverId);
 
 
         try {
@@ -128,10 +151,28 @@ public class MessageService extends ServiceImpl<MessageMapper, Message> implemen
             // 3. 并发兜底：连点/重试时另一个请求已插入，直接复用
             return Result.success(conversationMapper.selectOne(
                     new LambdaQueryWrapper<Conversation>()
-                            .eq(Conversation::getUserId, userId)
-                            .eq(Conversation::getSellerId, sellerId)
-            ));
+                            .and(w ->
+                                    w.eq(Conversation::getUserAId, senderId)
+                                            .eq(Conversation::getUserBId, receiverId))
+                            .or(w ->
+                                    w.eq(Conversation::getUserAId, receiverId)
+                                            .eq(Conversation::getUserBId, senderId)))
+            );
         }
         return Result.success(conversation);
+    }
+
+    @Override
+    public Result markRead(Long conversationId) {
+        //当前用户接收信息
+        Long userId = UserHolder.requireUserId();
+
+        LambdaUpdateWrapper<Message> qw = new LambdaUpdateWrapper<>();
+        qw.eq(Message::getReceiverId, userId)
+                .eq(Message::getConversationId, conversationId)
+                .eq(Message::getIsRead, false)
+                .set(Message::getIsRead, true);
+        update(qw);
+        return Result.success();
     }
 }

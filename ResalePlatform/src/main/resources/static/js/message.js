@@ -5,6 +5,7 @@
          GET  /messages/conversations/{conversationId}/messages?afterId=123        轮询：增量
          GET  /messages/conversations/{conversationId}/messages?beforeId=100&size=20 上滑：更早
          POST /messages/conversations/{conversationId}/messages
+         POST /messages/conversations/{conversationId}/read        标记已读
          POST /messages/cs
          GET  /messages/cs/messages（游标参数同上）
          POST /messages/cs/messages
@@ -35,6 +36,8 @@
   }
 
   let meId = null;
+  let meNickname = '';
+  let meAvatar = '';
   let chats = [];
   let current = null;
   let pollTimer = null;
@@ -53,13 +56,21 @@
     return (d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + hm;
   }
 
+  // 会话不分买卖家视角：后端按当前用户算好对方信息放在 receiverNickname / receiverAvatarUrl，
+  // 两端 id 是 userAId / userBId（对方 = 不是我的那一端）
   function convOf(x) {
     const type = x.type === 'CS' ? 'CS' : 'SELLER';
+    const peerId = x.peerId != null
+      ? x.peerId
+      : (x.userAId != null && meId != null
+        ? (String(x.userAId) === String(meId) ? x.userBId : x.userAId)
+        : null);
     return {
       id: String(x.conversationId != null ? x.conversationId : (x.id != null ? x.id : (type === 'CS' ? 'cs' : ''))),
       type,
-      name: x.peerName || x.sellerNickname || (x.sellerId != null ? '卖家 #' + x.sellerId : (type === 'CS' ? '官方客服' : '未知用户')),
-      avatar: x.peerAvatar || x.avatar || x.sellerAvatarUrl || '',
+      peerId,
+      name: x.receiverNickname || x.peerName || (type === 'CS' ? '官方客服' : (peerId != null ? '用户 #' + peerId : '未知用户')),
+      avatar: x.receiverAvatarUrl || x.peerAvatar || x.avatar || '',
       last: x.lastMessage || x.last || '',
       time: fmtTime(x.lastTime || x.time),
       unread: Number(x.unread) || 0,
@@ -135,9 +146,13 @@
     tabbar.style.display = 'none';
     chatView.style.display = 'flex';
     $('chatTitle').textContent = item.name;
+    $('chatHeadAvatar').innerHTML = avatarContent(
+      item.type === 'CS' ? '' : item.avatar, item.name, item.type === 'CS');
+    $('chatHeadAvatar').classList.toggle('cs', item.type === 'CS');
     history.replaceState(null, '', chatUrl(item));
 
     openThread();
+    markRead();
     clearInterval(pollTimer);
     pollTimer = setInterval(pollNew, 5000);
   }
@@ -157,7 +172,11 @@
 
   async function loadConversations() {
     const [meRes, r] = await Promise.all([api.me(), api.listConversations()]);
-    if (meRes.code === 0 && meRes.data) meId = meRes.data.userId;
+    if (meRes.code === 0 && meRes.data) {
+      meId = meRes.data.userId;
+      meNickname = meRes.data.nickname || '';
+      meAvatar = meRes.data.avatarUrl || '';
+    }
 
     noticeEl.style.display = 'none';
     if (r.code !== 0) {
@@ -200,14 +219,34 @@
       : api.conversationMessages(current.id, opts);
   }
 
+  // 标记当前会话已读（客服会话的已读接口未定，暂不调用）
+  function markRead() {
+    if (!current || current.type !== 'SELLER' || !current.id) return;
+    api.markConversationRead(current.id);
+  }
+
+  // 头像内容：图片 > 客服图标 > 昵称首字
+  function avatarContent(url, name, cs) {
+    if (url) return '<img src="' + esc(url) + '" alt="">';
+    if (cs) return CS_ICON;
+    return esc((name || '?').slice(0, 1));
+  }
+
   function rowHtml(m) {
-    const mine = typeof m.fromMe === 'boolean'
-      ? m.fromMe
-      : (m.senderId != null && meId != null && String(m.senderId) === String(meId));
-    return '<div class="chat-row' + (mine ? ' mine' : '') + '">' +
-      '<div class="chat-bubble">' + esc(m.content) +
+    // 气泡左右只看 sender：发送者是我 → 右侧
+    const mine = m.senderId != null && meId != null
+      ? String(m.senderId) === String(meId)
+      : !!m.fromMe;
+    const peerCs = !!(current && current.type === 'CS');
+    const av = mine
+      ? '<div class="chat-avatar">' + avatarContent(meAvatar, meNickname, false) + '</div>'
+      : '<div class="chat-avatar' + (peerCs ? ' cs' : '') + '">' +
+          avatarContent(peerCs ? '' : (current ? current.avatar : ''), current ? current.name : '', peerCs) +
+        '</div>';
+    const bubble = '<div class="chat-bubble">' + esc(m.content) +
         '<div class="chat-time">' + esc(fmtTime(m.createTime)) + '</div>' +
-      '</div></div>';
+      '</div>';
+    return '<div class="chat-row' + (mine ? ' mine' : '') + '">' + (mine ? bubble + av : av + bubble) + '</div>';
   }
 
   // 首次进入：只取最近一页
@@ -257,6 +296,7 @@
     thread.lastId = msgId(list[list.length - 1]);
     if (thread.firstId == null) thread.firstId = msgId(list[0]);
     if (atBottom) threadEl.scrollTop = threadEl.scrollHeight;
+    markRead();
   }
 
   // 上滑到顶：拉 beforeId 之前的一页，插入顶部并保持视口位置
