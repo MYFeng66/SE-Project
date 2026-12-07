@@ -103,8 +103,9 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         if (seller == null){
             return Result.fail("卖家不存在");
         }
-        data.put("sellerId", product.getSellerId());
+        data.put("sellerId", seller.getId());
         data.put("sellerNickname", seller.getNickname());
+        data.put("avatar", seller.getAvatarUrl());
         return Result.success(data);
     }
 

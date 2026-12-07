@@ -32,9 +32,10 @@ public class MessageController {
     /** 获取历史消息 */
     @GetMapping("/conversations/{conversationId}/messages")
     public Result getMessages(@PathVariable Long conversationId,
-                             @RequestParam ("page") int page,
-                             @RequestParam ("size") int pageSize) {
-        return messageService.getMessages(conversationId, page, pageSize);
+                              @RequestParam(required = false) Long afterId,
+                              @RequestParam(required = false) Long beforeId,
+                              @RequestParam(defaultValue = "50") int size) {
+        return messageService.getMessages(conversationId, beforeId, afterId, size);
     }
 
     /** 发送消息 */

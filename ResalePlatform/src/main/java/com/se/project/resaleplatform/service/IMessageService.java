@@ -11,7 +11,7 @@ public interface IMessageService extends IService<Message> {
     Result getConversations();
 
     /** 分页拉取会话历史消息 */
-    Result getMessages(Long conservationId, int page, int pagesize);
+    Result getMessages(Long conversationId, Long beforeId, Long lastId,  int pageSize);
 
     /** 发送消息 */
     Result sendMessages(Long conservationId, String content);

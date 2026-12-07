@@ -247,7 +247,7 @@
         category: p.category, categoryText: api.categories[p.category],
         cover: p.cover, images: p.images || [], views: p.viewCount || 0,
         status: p.status, canBeReserved: p.canBeReserved, seller: p.sellerNickname,
-        sellerId: p.sellerId,
+        sellerId: p.sellerId, sellerAvatar: p.avatar || null,
       },
     };
   };
@@ -379,9 +379,9 @@
   // 创建或获取与卖家的会话：sellerId 走查询参数，同一买家与同一卖家复用同一会话
   api.openConversation = (sellerId) => post('/messages/conversations' + qs({ sellerId }));
 
-  // 会话历史消息 / 发送消息
-  api.conversationMessages = (conversationId, page, size) =>
-    get('/messages/conversations/' + encodeURIComponent(conversationId) + '/messages' + qs({ page, size }));
+  // 会话历史消息：游标增量（size=最近一页 / afterId=新消息 / beforeId=更早一页）
+  api.conversationMessages = (conversationId, opts) =>
+    get('/messages/conversations/' + encodeURIComponent(conversationId) + '/messages' + qs(opts || {}));
 
   api.sendConversationMessage = (conversationId, content) =>
     post('/messages/conversations/' + encodeURIComponent(conversationId) + '/messages', { content });
@@ -389,7 +389,7 @@
   // 客服会话：获取/创建、历史消息、发送
   api.openCsConversation = () => post('/messages/cs');
 
-  api.csMessages = (page, size) => get('/messages/cs/messages' + qs({ page, size }));
+  api.csMessages = (opts) => get('/messages/cs/messages' + qs(opts || {}));
 
   api.sendCsMessage = (content) => post('/messages/cs/messages', { content });
 

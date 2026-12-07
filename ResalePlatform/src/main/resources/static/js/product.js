@@ -141,6 +141,20 @@
     el.headTitle.textContent = '商品详情';
   }
 
+  /* 有头像显示图片；无头像或图片加载失败时保留昵称首字 */
+  function paintSellerAvatar(url, name) {
+    const initial = (name || '卖').slice(0, 1);
+    el.sellerAvatar.textContent = initial;
+    if (!url) return;
+    const img = new Image();
+    img.alt = '';
+    img.onload = () => {
+      el.sellerAvatar.textContent = '';
+      el.sellerAvatar.appendChild(img);
+    };
+    img.src = url;
+  }
+
   /* ---------- 渲染：正常 ---------- */
   function render(p) {
     el.headTitle.textContent = '商品详情';
@@ -151,7 +165,7 @@
     el.category.textContent = p.categoryText;
     el.views.textContent = p.views + ' 浏览';
     el.sellerName.textContent = p.seller;
-    el.sellerAvatar.textContent = p.seller.slice(0, 1);
+    paintSellerAvatar(p.sellerAvatar, p.seller);
     el.sellerSub.textContent = '本商品卖家';
 
     const b = BADGE[p.status] || BADGE.PUBLISHED;

@@ -1,10 +1,12 @@
 /* ==========================================================
    message.js —— 消息（会话列表 + 聊天详情）
    接口：GET  /messages/conversations
-         GET  /messages/conversations/{conversationId}/messages
+         GET  /messages/conversations/{conversationId}/messages?size=50            首次：最近一页
+         GET  /messages/conversations/{conversationId}/messages?afterId=123        轮询：增量
+         GET  /messages/conversations/{conversationId}/messages?beforeId=100&size=20 上滑：更早
          POST /messages/conversations/{conversationId}/messages
          POST /messages/cs
-         GET  /messages/cs/messages
+         GET  /messages/cs/messages（游标参数同上）
          POST /messages/cs/messages
    ========================================================== */
 (function () {
@@ -37,6 +39,9 @@
   let current = null;
   let pollTimer = null;
 
+  const PAGE = 50;
+  const thread = { firstId: null, lastId: null, noMore: false, loadingOlder: false, polling: false };
+
   const pad2 = (n) => String(n).padStart(2, '0');
 
   function fmtTime(v) {
@@ -53,8 +58,8 @@
     return {
       id: String(x.conversationId != null ? x.conversationId : (x.id != null ? x.id : (type === 'CS' ? 'cs' : ''))),
       type,
-      name: x.peerName || (x.sellerId != null ? '卖家 #' + x.sellerId : (type === 'CS' ? '官方客服' : '未知用户')),
-      avatar: x.peerAvatar || x.avatar || '',
+      name: x.peerName || x.sellerNickname || (x.sellerId != null ? '卖家 #' + x.sellerId : (type === 'CS' ? '官方客服' : '未知用户')),
+      avatar: x.peerAvatar || x.avatar || x.sellerAvatarUrl || '',
       last: x.lastMessage || x.last || '',
       time: fmtTime(x.lastTime || x.time),
       unread: Number(x.unread) || 0,
@@ -132,10 +137,9 @@
     $('chatTitle').textContent = item.name;
     history.replaceState(null, '', chatUrl(item));
 
-    threadEl.innerHTML = '<div class="chat-empty">加载中…</div>';
-    loadThread();
+    openThread();
     clearInterval(pollTimer);
-    pollTimer = setInterval(loadThread, 5000);
+    pollTimer = setInterval(pollNew, 5000);
   }
 
   function closeChat() {
@@ -187,37 +191,97 @@
     if (item) openChat(item);
   }
 
-  async function loadThread() {
-    if (!current) return;
-    const r = current.type === 'CS'
-      ? await api.csMessages(1, 200)
-      : await api.conversationMessages(current.id, 1, 200);
-    if (!current) return;
+  const extractList = (data) => Array.isArray(data) ? data : ((data && data.list) || []);
+  const msgId = (m) => Number(m.messageId != null ? m.messageId : m.id);
+
+  function fetchThread(opts) {
+    return current.type === 'CS'
+      ? api.csMessages(opts)
+      : api.conversationMessages(current.id, opts);
+  }
+
+  function rowHtml(m) {
+    const mine = typeof m.fromMe === 'boolean'
+      ? m.fromMe
+      : (m.senderId != null && meId != null && String(m.senderId) === String(meId));
+    return '<div class="chat-row' + (mine ? ' mine' : '') + '">' +
+      '<div class="chat-bubble">' + esc(m.content) +
+        '<div class="chat-time">' + esc(fmtTime(m.createTime)) + '</div>' +
+      '</div></div>';
+  }
+
+  // 首次进入：只取最近一页
+  async function openThread() {
+    const cid = current.id, ctype = current.type;
+    thread.firstId = thread.lastId = null;
+    thread.noMore = false;
+    thread.loadingOlder = false;
+    threadEl.innerHTML = '<div class="chat-empty">加载中…</div>';
+
+    const r = await fetchThread({ size: PAGE });
+    if (!current || current.id !== cid || current.type !== ctype) return;
     if (r.code !== 0) {
       threadEl.innerHTML = '<div class="chat-empty">' + esc(r.message || '消息加载失败') + '</div>';
       return;
     }
-    const list = Array.isArray(r.data) ? r.data : ((r.data && r.data.list) || []);
-    renderThread(list);
-  }
-
-  function renderThread(list) {
+    const list = extractList(r.data);
     if (!list.length) {
       threadEl.innerHTML = '<div class="chat-empty">暂无消息，发条消息聊聊吧</div>';
       return;
     }
+    threadEl.innerHTML = list.map(rowHtml).join('');
+    thread.firstId = msgId(list[0]);
+    thread.lastId = msgId(list[list.length - 1]);
+    thread.noMore = list.length < PAGE;
+    threadEl.scrollTop = threadEl.scrollHeight;
+  }
+
+  // 轮询：只拉 afterId 之后的新消息，追加渲染
+  async function pollNew() {
+    if (!current || thread.polling) return;
+    if (thread.lastId == null) { await openThread(); return; }
+
+    thread.polling = true;
+    const cid = current.id, ctype = current.type;
+    const r = await fetchThread({ afterId: thread.lastId });
+    thread.polling = false;
+    if (!current || current.id !== cid || current.type !== ctype) return;
+    if (r.code !== 0) return;
+
+    const list = extractList(r.data).filter((m) => msgId(m) > thread.lastId);
+    if (!list.length) return;
     const atBottom = threadEl.scrollHeight - threadEl.scrollTop - threadEl.clientHeight < 40;
-    threadEl.innerHTML = list.map((m) => {
-      const mine = typeof m.fromMe === 'boolean'
-        ? m.fromMe
-        : (m.senderId != null && meId != null && String(m.senderId) === String(meId));
-      return '<div class="chat-row' + (mine ? ' mine' : '') + '">' +
-        '<div class="chat-bubble">' + esc(m.content) +
-          '<div class="chat-time">' + esc(fmtTime(m.createTime)) + '</div>' +
-        '</div></div>';
-    }).join('');
+    const empty = threadEl.querySelector('.chat-empty');
+    if (empty) empty.remove();
+    threadEl.insertAdjacentHTML('beforeend', list.map(rowHtml).join(''));
+    thread.lastId = msgId(list[list.length - 1]);
+    if (thread.firstId == null) thread.firstId = msgId(list[0]);
     if (atBottom) threadEl.scrollTop = threadEl.scrollHeight;
   }
+
+  // 上滑到顶：拉 beforeId 之前的一页，插入顶部并保持视口位置
+  async function loadOlder() {
+    if (!current || thread.loadingOlder || thread.noMore || thread.firstId == null) return;
+    thread.loadingOlder = true;
+    const cid = current.id, ctype = current.type;
+    const r = await fetchThread({ beforeId: thread.firstId, size: PAGE });
+    thread.loadingOlder = false;
+    if (!current || current.id !== cid || current.type !== ctype) return;
+    if (r.code !== 0) { toast(r.message || '历史消息加载失败'); return; }
+
+    const list = extractList(r.data).filter((m) => msgId(m) < thread.firstId);
+    if (!list.length) { thread.noMore = true; return; }
+    const prevHeight = threadEl.scrollHeight;
+    const prevTop = threadEl.scrollTop;
+    threadEl.insertAdjacentHTML('afterbegin', list.map(rowHtml).join(''));
+    thread.firstId = msgId(list[0]);
+    if (list.length < PAGE) thread.noMore = true;
+    threadEl.scrollTop = prevTop + (threadEl.scrollHeight - prevHeight);
+  }
+
+  threadEl.addEventListener('scroll', () => {
+    if (threadEl.scrollTop <= 24) loadOlder();
+  });
 
   async function sendMessage() {
     if (!current) return;
@@ -233,7 +297,7 @@
 
     if (r.code !== 0) { toast(r.message || '发送失败'); return; }
     inputEl.value = '';
-    await loadThread();
+    await pollNew();
     threadEl.scrollTop = threadEl.scrollHeight;
   }
 
