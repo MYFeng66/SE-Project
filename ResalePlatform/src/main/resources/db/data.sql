@@ -23,6 +23,7 @@ TRUNCATE TABLE `payment`;
 TRUNCATE TABLE `refund_request`;
 TRUNCATE TABLE `review`;
 TRUNCATE TABLE `review_reply`;
+TRUNCATE TABLE `favorite`;
 TRUNCATE TABLE `report`;
 TRUNCATE TABLE `ticket`;
 TRUNCATE TABLE `ticket_message`;
@@ -33,14 +34,15 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 -- ---------------------------------------------------------------------
 -- 用户：id 固定，方便前端演示；密码均为 123456
+-- 头像为项目内置占位图，实际文件在 ResalePlatform/Pics/IconPics/mock/
 -- ---------------------------------------------------------------------
-INSERT INTO `user` (`id`, `phone`, `password_hash`, `nickname`, `role`, `account_status`, `ban_reason`) VALUES
-  (1, '13800008888', '1155cc43b816ee3f142eb6c5967cd7ae', '李同学',   'USER',             'NORMAL', NULL),
-  (2, '13800008889', '1155cc43b816ee3f142eb6c5967cd7ae', '王同学',   'USER',             'NORMAL', NULL),
-  (3, '13800008890', '1155cc43b816ee3f142eb6c5967cd7ae', '陈同学',   'USER',             'NORMAL', NULL),
-  (4, '13800000001', '1155cc43b816ee3f142eb6c5967cd7ae', '客服小南', 'CUSTOMER_SERVICE', 'NORMAL', NULL),
-  (5, '13800000000', '1155cc43b816ee3f142eb6c5967cd7ae', '超级管理员', 'ADMIN',          'NORMAL', NULL),
-  (6, '13800000003', '1155cc43b816ee3f142eb6c5967cd7ae', '封禁用户', 'USER',             'BANNED', '发布违规商品');
+INSERT INTO `user` (`id`, `phone`, `password_hash`, `nickname`, `avatar_url`, `role`, `account_status`, `ban_reason`) VALUES
+  (1, '13800008888', '1155cc43b816ee3f142eb6c5967cd7ae', '李同学',     '/images/avatar/mock/li.jpg',     'USER',             'NORMAL', NULL),
+  (2, '13800008889', '1155cc43b816ee3f142eb6c5967cd7ae', '王同学',     '/images/avatar/mock/wang.jpg',   'USER',             'NORMAL', NULL),
+  (3, '13800008890', '1155cc43b816ee3f142eb6c5967cd7ae', '陈同学',     '/images/avatar/mock/chen.jpg',   'USER',             'NORMAL', NULL),
+  (4, '13800000001', '1155cc43b816ee3f142eb6c5967cd7ae', '客服小南',   '/images/avatar/mock/cs.jpg',     'CUSTOMER_SERVICE', 'NORMAL', NULL),
+  (5, '13800000000', '1155cc43b816ee3f142eb6c5967cd7ae', '超级管理员', '/images/avatar/mock/admin.jpg',  'ADMIN',            'NORMAL', NULL),
+  (6, '13800000003', '1155cc43b816ee3f142eb6c5967cd7ae', '封禁用户',   NULL,                             'USER',             'BANNED', '发布违规商品');
 
 -- ---------------------------------------------------------------------
 -- 邀请码：一个可用、一个已用
@@ -67,11 +69,20 @@ INSERT INTO `product` (`id`, `seller_id`, `title`, `description`, `price`, `cate
   (111, 3, '台灯 + 收纳盒 打包出',             '台灯三档调光，收纳盒九成新',          20.00, 'OTHER',       'SOLD_OUT',  NULL,  95, NOW(), NOW()),
   (112, 2, '台式机显示器 24 寸 1080P',         '有轻微亮点，介意勿拍',               260.00, 'ELECTRONICS', 'OFFLINE',   NULL,  98, NOW(), NOW());
 
--- 商品图片（前端没有真实图片时用渐变占位，这里只给两件商品配图）
+-- 商品封面：每件商品一张内置占位图，实际文件在 ResalePlatform/Pics/ProductPics/mock/
 INSERT INTO `product_image` (`product_id`, `url`, `sort_no`) VALUES
-  (101, 'https://picsum.photos/seed/resale101/640/640', 0),
-  (102, 'https://picsum.photos/seed/resale102/640/640', 0),
-  (104, 'https://picsum.photos/seed/resale104/640/640', 0);
+  (101, '/images/product/mock/p101.jpg', 0),
+  (102, '/images/product/mock/p102.jpg', 0),
+  (103, '/images/product/mock/p103.jpg', 0),
+  (104, '/images/product/mock/p104.jpg', 0),
+  (105, '/images/product/mock/p105.jpg', 0),
+  (106, '/images/product/mock/p106.jpg', 0),
+  (107, '/images/product/mock/p107.jpg', 0),
+  (108, '/images/product/mock/p108.jpg', 0),
+  (109, '/images/product/mock/p109.jpg', 0),
+  (110, '/images/product/mock/p110.jpg', 0),
+  (111, '/images/product/mock/p111.jpg', 0),
+  (112, '/images/product/mock/p112.jpg', 0);
 
 -- 审核记录与状态流转（让后台日志页有数据）
 INSERT INTO `audit_record` (`product_id`, `admin_id`, `result`, `reason`) VALUES
@@ -129,6 +140,12 @@ INSERT INTO `cart_item` (`buyer_id`, `product_id`, `quantity`) VALUES
   (1, 106, 1),
   (1, 105, 1);
 
+-- 收藏（买家 1）
+INSERT INTO `favorite` (`user_id`, `product_id`) VALUES
+  (1, 102),
+  (1, 106),
+  (1, 108);
+
 -- 退款申请（订单 302 已申请，等待卖家处理）
 INSERT INTO `refund_request` (`order_id`, `buyer_id`, `reason`, `stage`, `create_time`) VALUES
   (302, 1, '收到后发现琴颈有裂痕，与描述不符', 'SELLER', DATE_SUB(NOW(), INTERVAL 6 HOUR));
@@ -137,9 +154,9 @@ UPDATE `order_info` SET `status` = 'REFUNDING' WHERE `id` = 302;
 -- ---------------------------------------------------------------------
 -- 评价与回评
 -- ---------------------------------------------------------------------
-INSERT INTO `review` (`id`, `order_id`, `buyer_id`, `seller_id`, `rating`, `content`, `append_content`, `create_time`) VALUES
-  (401, 304, 1, 3, 5, '外套很新，卖家面交很准时，推荐！', '穿了两周依旧很好，值这个价。', DATE_SUB(NOW(), INTERVAL 3 DAY)),
-  (402, 305, 2, 1, 4, '真题挺全的，就是有几页有笔记。', NULL, DATE_SUB(NOW(), INTERVAL 4 DAY));
+INSERT INTO `review` (`id`, `order_id`, `buyer_id`, `seller_id`, `rating`, `content`, `append_content`, `images`, `create_time`) VALUES
+  (401, 304, 1, 3, 5, '外套很新，卖家面交很准时，推荐！', '穿了两周依旧很好，值这个价。', '/images/product/mock/p105.jpg', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+  (402, 305, 2, 1, 4, '真题挺全的，就是有几页有笔记。', NULL, '/images/product/mock/p108.jpg', DATE_SUB(NOW(), INTERVAL 4 DAY));
 
 INSERT INTO `review_reply` (`review_id`, `seller_id`, `content`) VALUES
   (401, 3, '谢谢支持，有问题随时找我～');

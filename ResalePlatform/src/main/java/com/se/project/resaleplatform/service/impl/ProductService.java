@@ -146,23 +146,24 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
     }
 
     @Override
-    public Result addFavorite(Long productId) {
-        //todo : 需要 redis 处理
+    public Result updateFavorite(Long productId) {
+        //todo: redis
         Long userId = UserHolder.requireUserId();
+        //1. 先查询数据库有没有点过赞
+        List<Favorite> favorites = favoriteMapper.selectList(new LambdaQueryWrapper<Favorite>()
+                .eq(Favorite::getUserId, userId)
+                .eq(Favorite::getProductId, productId));
         Favorite favorite = new Favorite();
         favorite.setProductId(productId);
         favorite.setUserId(userId);
-        favoriteMapper.insert(favorite);
-        return null;
-    }
 
-    @Override
-    public Result deleteFavorite(Long productId) {
-        //todo : 需要 redis 处理
-        Long userId = UserHolder.requireUserId();
-        favoriteMapper.delete(new LambdaQueryWrapper<Favorite>()
-                .eq(Favorite::getUserId, userId)
-                .eq(Favorite::getProductId, productId));
+        if (favorites.isEmpty()){
+            favoriteMapper.insert(favorite);
+        } else {
+            favoriteMapper.delete(new LambdaQueryWrapper<Favorite>()
+                    .eq(Favorite::getUserId, userId)
+                    .eq(Favorite::getProductId, productId));
+        }
         return Result.success();
     }
 

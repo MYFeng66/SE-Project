@@ -2,7 +2,7 @@
    favorite.js —— 我的收藏
    收藏关系与商品数据均来自后端：
      GET /products/favorite        收藏列表（含商品卡片字段）
-     DELETE /products/favorite/{id} 取消收藏
+     POST /products/favorite/{id}  添加/取消收藏（后端切换）
    ========================================================== */
 (function () {
   'use strict';

@@ -163,9 +163,8 @@
 
   /* ---------- 收藏（后端接口）
      后端契约：
-       GET    /products/favorite        → data: [{productId,title,price,category,cover,viewCount,status}]
-       POST   /products/favorite/{id}   → 收藏
-       DELETE /products/favorite/{id}   → 取消收藏
+       GET  /products/favorite        → data: [{productId,title,price,category,cover,viewCount,status}]
+       POST /products/favorite/{id}   → 添加/取消收藏统一入口（后端按当前状态切换）
   ---------- */
   const favCard = (p) => ({
     id: p.productId, title: p.title, price: p.price, category: p.category,
@@ -198,22 +197,21 @@
       if (r.code !== 0) return r;
       return { code: 0, message: 'ok', data: (r.data || []).map(favCard) };
     },
-    // 返回 { code, message, on }，on 为操作后的收藏状态
+    // 添加与取消统一走 POST，后端切换后由 data 返回操作结果（true=已收藏）
     async toggle(id) {
       const key = String(id);
-      const wasOn = this.has(key);
-      const r = wasOn ? await del('/products/favorite/' + key) : await post('/products/favorite/' + key);
+      const r = await post('/products/favorite/' + key);
+      let on = null;
       if (r.code === 0) {
+        on = r.data === true;
         this._ids = this._ids || new Set();
-        if (wasOn) this._ids.delete(key); else this._ids.add(key);
+        if (on) this._ids.add(key); else this._ids.delete(key);
       }
-      return { code: r.code, message: r.message, on: !wasOn };
+      return { code: r.code, message: r.message, on };
     },
+    // 收藏列表页的「取消收藏」：列表来自后端，当前必然已收藏，统一 POST 即取消
     async remove(id) {
-      const key = String(id);
-      const r = await del('/products/favorite/' + key);
-      if (r.code === 0 && this._ids) this._ids.delete(key);
-      return r;
+      return this.toggle(id);
     },
   };
 

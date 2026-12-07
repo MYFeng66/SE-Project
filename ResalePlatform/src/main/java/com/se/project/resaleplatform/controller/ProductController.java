@@ -91,17 +91,12 @@ public class ProductController {
         return productService.myFavoriteProducts();
     }
 
-    /** 添加收藏*/
+    /** 修改收藏*/
     @PostMapping("/favorite/{productId}")
-    public Result addFavorite(@PathVariable Long productId) {
-        return productService.addFavorite(productId);
+    public Result favorite(@PathVariable Long productId) {
+        return productService.updateFavorite(productId);
     }
 
-    /** 删除收藏*/
-    @DeleteMapping("/favorite/{productId}")
-    public Result deleteFavorite(@PathVariable Long productId) {
-        return productService.deleteFavorite(productId);
-    }
 
     /** 卖家主页商品列表 */
     @GetMapping("/seller/{sellerId}")

@@ -313,7 +313,7 @@
   });
 
   /* ---------- 收藏 / 联系卖家 / 返回 ---------- */
-  /* ---------- 收藏（本地持久化；后端暂无收藏表） ---------- */
+  /* ---------- 收藏（POST /products/favorite/{id}，后端切换收藏状态） ---------- */
   function paintFav() {
     const on = api.fav.has(id);
     el.btnFav.classList.toggle('active', on);

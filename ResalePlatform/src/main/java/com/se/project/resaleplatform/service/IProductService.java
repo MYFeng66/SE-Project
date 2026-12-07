@@ -46,11 +46,8 @@ public interface IProductService extends IService<Product> {
     /** 我的收藏 */
     Result myFavoriteProducts();
 
-    /** 添加收藏 */
-    Result addFavorite(Long productId);
-
-    /** 删除收藏 */
-    Result deleteFavorite(Long productId);
+    /** 修改收藏 */
+    Result updateFavorite(Long productId);
 
     // ---------- 管理员 ----------
     /** 待审核 / 指定状态的商品 */
