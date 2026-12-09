@@ -1,6 +1,7 @@
 package com.se.project.resaleplatform.config;
 
 import com.se.project.resaleplatform.dto.Result;
+import com.se.project.resaleplatform.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,7 +12,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
  * 全局异常处理：把所有异常统一成 {@code Result.fail(一句话)}。
  *
- * <p>业务异常（登录失效、无权限、规则不满足）直接 throw RuntimeException("人话")，
+ * <p>业务异常（登录失效、无权限、规则不满足）直接 throw {@code BusinessException("人话")}，
  * 这里的 message 会原样返回给前端展示；真正的系统异常只记日志，对外给兜底文案。
  */
 @Slf4j
@@ -29,11 +30,10 @@ public class WebExceptionAdvice {
                 .body(Result.fail("请求的路径不存在：" + e.getResourcePath()));
     }
 
-    @ExceptionHandler(RuntimeException.class)
-    public Result handleRuntime(RuntimeException e) {
-        log.warn("请求被拒绝：{}", e.getMessage());
-        String message = e.getMessage();
-        return Result.fail(message == null || message.isBlank() ? "请求处理失败" : message);
+    @ExceptionHandler(BusinessException.class)
+    public Result handleBusiness(BusinessException e) {
+        log.info("业务拒绝：{}", e.getMessage());
+        return Result.fail(e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

@@ -1,5 +1,6 @@
 package com.se.project.resaleplatform.interceptor;
 
+import com.se.project.resaleplatform.exception.BusinessException;
 import com.se.project.resaleplatform.utils.RedisConstants;
 import com.se.project.resaleplatform.utils.UserHolder;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,10 +53,10 @@ public class LoginInterceptor implements HandlerInterceptor {
 
     private void checkRole(String uri, String role) {
         if (uri.startsWith("/admin/") && !"ADMIN".equals(role)) {
-            throw new RuntimeException("无权访问，仅管理员可操作");
+            throw new BusinessException("无权访问，仅管理员可操作");
         }
         if (uri.startsWith("/cs/") && !"CUSTOMER_SERVICE".equals(role)) {
-            throw new RuntimeException("无权访问，仅客服可操作");
+            throw new BusinessException("无权访问，仅客服可操作");
         }
     }
 

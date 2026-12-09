@@ -8,18 +8,11 @@ import java.util.List;
 @Data
 public class OrderForm {
     private List<Item> items;
-    private Receiver receiver;
+    private Long addressId;
 
     @Data
     public static class Item {
         private Long productId;
         private Integer quantity;
-    }
-
-    @Data
-    public static class Receiver {
-        private String name;
-        private String phone;
-        private String address;
     }
 }

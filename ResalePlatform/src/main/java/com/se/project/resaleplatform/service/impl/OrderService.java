@@ -3,29 +3,12 @@ package com.se.project.resaleplatform.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.se.project.resaleplatform.config.BusinessException;
 import com.se.project.resaleplatform.dto.form.OrderForm;
 import com.se.project.resaleplatform.dto.query.OrderQuery;
 import com.se.project.resaleplatform.dto.Result;
-import com.se.project.resaleplatform.entity.CartItem;
-import com.se.project.resaleplatform.entity.OrderInfo;
-import com.se.project.resaleplatform.entity.OrderItem;
-import com.se.project.resaleplatform.entity.Payment;
-import com.se.project.resaleplatform.entity.Product;
-import com.se.project.resaleplatform.entity.ProductImage;
-import com.se.project.resaleplatform.entity.RefundRequest;
-import com.se.project.resaleplatform.entity.Reservation;
-import com.se.project.resaleplatform.entity.Ticket;
-import com.se.project.resaleplatform.entity.User;
-import com.se.project.resaleplatform.mapper.CartItemMapper;
-import com.se.project.resaleplatform.mapper.OrderInfoMapper;
-import com.se.project.resaleplatform.mapper.OrderItemMapper;
-import com.se.project.resaleplatform.mapper.PaymentMapper;
-import com.se.project.resaleplatform.mapper.ProductImageMapper;
-import com.se.project.resaleplatform.mapper.ProductMapper;
-import com.se.project.resaleplatform.mapper.RefundRequestMapper;
-import com.se.project.resaleplatform.mapper.ReservationMapper;
-import com.se.project.resaleplatform.mapper.TicketMapper;
-import com.se.project.resaleplatform.mapper.UserMapper;
+import com.se.project.resaleplatform.entity.*;
+import com.se.project.resaleplatform.mapper.*;
 import com.se.project.resaleplatform.service.IOrderService;
 import com.se.project.resaleplatform.utils.UserHolder;
 import org.springframework.stereotype.Service;
@@ -55,12 +38,13 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
     private final TicketMapper ticketMapper;
     private final CartItemMapper cartItemMapper;
     private final UserMapper userMapper;
+    private final UserAddressMapper userAddressMapper;
 
     public OrderService(OrderItemMapper orderItemMapper, ProductMapper productMapper,
                         ProductImageMapper imageMapper, PaymentMapper paymentMapper,
                         ReservationMapper reservationMapper, RefundRequestMapper refundMapper,
                         TicketMapper ticketMapper, CartItemMapper cartItemMapper,
-                        UserMapper userMapper) {
+                        UserMapper userMapper, UserAddressMapper userAddressMapper) {
         this.orderItemMapper = orderItemMapper;
         this.productMapper = productMapper;
         this.imageMapper = imageMapper;
@@ -70,6 +54,7 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
         this.ticketMapper = ticketMapper;
         this.cartItemMapper = cartItemMapper;
         this.userMapper = userMapper;
+        this.userAddressMapper = userAddressMapper;
     }
 
     // ==================== 创建订单 ====================
@@ -120,33 +105,46 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
     @Transactional(rollbackFor = Exception.class)
     public Result create(OrderForm form) {
         Long buyerId = UserHolder.requireUserId();
-        if (form == null || form.getItems() == null || form.getItems().isEmpty()) {
-            return Result.fail("请选择要购买的商品");
+        if (form == null) {
+            throw new BusinessException("请选择要购买的商品");
         }
-        if (form.getReceiver() == null || !StringUtils.hasText(form.getReceiver().getName())
-                || !StringUtils.hasText(form.getReceiver().getPhone())
-                || !StringUtils.hasText(form.getReceiver().getAddress())) {
-            return Result.fail("收货信息不完整");
+
+        List<OrderForm.Item> items = form.getItems();
+        if (items == null || items.isEmpty()) {
+            throw new BusinessException("请选择要购买的商品");
+        }
+
+        Long addressId = form.getAddressId();
+        UserAddress address = userAddressMapper.selectById(addressId);
+        String receiverName = address.getName();
+        String receiverPhone = address.getPhone();
+        String receiverAddress = address.getAddress();
+
+        if (address.getAddress() == null
+                || !StringUtils.hasText(receiverName)
+                || !StringUtils.hasText(receiverPhone)
+                || !StringUtils.hasText(receiverAddress)) {
+            throw new BusinessException("收货地址不完整");
         }
 
         List<Product> products = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
         Long sellerId = null;
-        for (OrderForm.Item it : form.getItems()) {
+        for (OrderForm.Item it : items) {
             Product p = productMapper.selectById(it.getProductId());
             if (p == null || Boolean.TRUE.equals(p.getDeleted())) {
-                return Result.fail("商品不存在");
+                throw new BusinessException ("商品不存在");
             }
             if (!"PUBLISHED".equals(p.getStatus())) {
-                return Result.fail("商品【" + p.getTitle() + "】当前不可购买");
+                throw new BusinessException ("商品【" + p.getTitle() + "】当前不可购买");
             }
             if (p.getSellerId().equals(buyerId)) {
-                return Result.fail("不能购买自己发布的商品");
+                throw new BusinessException ("不能购买自己发布的商品");
             }
             if (sellerId == null) {
                 sellerId = p.getSellerId();
             } else if (!sellerId.equals(p.getSellerId())) {
-                return Result.fail("一次只能结算同一卖家的商品");
+                throw new BusinessException ("一次只能结算同一卖家的商品");
             }
             products.add(p);
             total = total.add(p.getPrice());
@@ -158,9 +156,9 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
         order.setSellerId(sellerId);
         order.setTotalAmount(total);
         order.setStatus("UNPAID");
-        order.setReceiverName(form.getReceiver().getName());
-        order.setReceiverPhone(form.getReceiver().getPhone());
-        order.setReceiverAddress(form.getReceiver().getAddress());
+        order.setReceiverName(receiverName);
+        order.setReceiverPhone(receiverPhone);
+        order.setReceiverAddress(receiverAddress);
         save(order);
 
         for (Product p : products) {

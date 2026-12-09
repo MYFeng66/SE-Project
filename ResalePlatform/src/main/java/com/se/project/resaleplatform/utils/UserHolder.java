@@ -1,5 +1,7 @@
 package com.se.project.resaleplatform.utils;
 
+import com.se.project.resaleplatform.exception.BusinessException;
+
 /**
  * 保存当前请求的登录信息（由 LoginInterceptor 写入，请求结束清理）。
  */
@@ -31,7 +33,7 @@ public class UserHolder {
     public static Long requireUserId() {
         Long id = USER_ID.get();
         if (id == null) {
-            throw new RuntimeException("请先登录");
+            throw new BusinessException("请先登录");
         }
         return id;
     }
@@ -39,7 +41,7 @@ public class UserHolder {
     public static String requireRole() {
         String role = ROLE.get();
         if (role == null) {
-            throw new RuntimeException("请先登录");
+            throw new BusinessException("请先登录");
         }
         return role;
     }
