@@ -1,6 +1,7 @@
 package com.se.project.resaleplatform.controller;
 
-import com.se.project.resaleplatform.dto.MessageDTO;
+import com.se.project.resaleplatform.dto.form.MessageForm;
+import com.se.project.resaleplatform.dto.query.MessageQuery;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.service.IMessageService;
 import org.springframework.web.bind.annotation.*;
@@ -31,17 +32,14 @@ public class MessageController {
 
     /** 获取历史消息 */
     @GetMapping("/conversations/{conversationId}/messages")
-    public Result getMessages(@PathVariable Long conversationId,
-                              @RequestParam(required = false) Long afterId,
-                              @RequestParam(required = false) Long beforeId,
-                              @RequestParam(defaultValue = "50") int size) {
-        return messageService.getMessages(conversationId, beforeId, afterId, size);
+    public Result getMessages(@PathVariable Long conversationId, MessageQuery query) {
+        return messageService.getMessages(conversationId, query);
     }
 
     /** 发送消息 */
     @PostMapping("/conversations/{conversationId}/messages")
-    public Result sendMessages(@PathVariable Long conversationId, @RequestBody MessageDTO messageDTO) {
-        return messageService.sendMessages(conversationId, messageDTO.getContent());
+    public Result sendMessages(@PathVariable Long conversationId, @RequestBody MessageForm messageForm) {
+        return messageService.sendMessages(conversationId, messageForm.getContent());
     }
 
     @PostMapping("/conversations/{conversationId}/read")

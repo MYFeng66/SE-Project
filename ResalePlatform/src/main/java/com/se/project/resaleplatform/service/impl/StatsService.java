@@ -2,6 +2,7 @@ package com.se.project.resaleplatform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.se.project.resaleplatform.dto.query.AdminLogQuery;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.OperationLog;
 import com.se.project.resaleplatform.entity.OrderInfo;
@@ -106,9 +107,11 @@ public class StatsService implements IStatsService {
     }
 
     @Override
-    public Result logs(Long operatorId, String type, Integer page, Integer size) {
-        int p = page == null || page < 1 ? 1 : page;
-        int s = size == null || size < 1 ? 20 : Math.min(size, 50);
+    public Result logs(AdminLogQuery query) {
+        Long operatorId = query.getOperatorId();
+        String type = query.getType();
+        int p = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
+        int s = query.getSize() == null || query.getSize() < 1 ? 20 : Math.min(query.getSize(), 50);
         Page<OperationLog> result = new Page<>(p, s);
         LambdaQueryWrapper<OperationLog> qw = new LambdaQueryWrapper<OperationLog>()
                 .eq(operatorId != null, OperationLog::getOperatorId, operatorId)

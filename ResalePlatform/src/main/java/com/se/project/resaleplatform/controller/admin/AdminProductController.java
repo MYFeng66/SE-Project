@@ -1,10 +1,9 @@
 package com.se.project.resaleplatform.controller.admin;
 
+import com.se.project.resaleplatform.dto.form.ReasonForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.service.IProductService;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 /** 管理端：商品审核与强制下架 */
 @RestController
@@ -31,8 +30,8 @@ public class AdminProductController {
 
     /** 审核驳回，reason 必填 */
     @PostMapping("/{id}/reject")
-    public Result reject(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        return productService.reject(id, body.get("reason"));
+    public Result reject(@PathVariable Long id, @RequestBody ReasonForm form) {
+        return productService.reject(id, form.getReason());
     }
 
     /** 强制下架 */

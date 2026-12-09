@@ -38,6 +38,8 @@ application-local.yaml
 application-local.yml
 application-secret.yaml
 application-secret.yml
+# 高德安全密钥（本地私有，模板见 map-secret.example.js）
+ResalePlatform/src/main/resources/static/js/map-secret.js
 
 # ================= 运行期产物 =================
 *.log

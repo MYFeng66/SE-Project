@@ -1,7 +1,7 @@
 /* ==========================================================
    cart.js —— 购物车与确认订单（真实接口）
    列表：GET /cart      删除：DELETE /cart/{id}      改数量：PUT /cart/{id}
-   下单：POST /orders  { items:[{productId,quantity}], receiver:{name,phone,address} }
+   下单：POST /orders  { items:[{productId,quantity}], addressId }
    ========================================================== */
 (function () {
   'use strict';
@@ -15,14 +15,14 @@
     checkAll: $('checkAll'), selCount: $('selCount'), sum: $('sum'),
     confirmList: $('confirmList'), cGoods: $('cGoods'), cTotal: $('cTotal'),
     cCount: $('cCount'), cSum: $('cSum'),
-    addrName: $('addrName'), addrText: $('addrText'), addrEdit: $('addrEdit'), addrForm: $('addrForm'),
+    addrName: $('addrName'), addrText: $('addrText'), addrEdit: $('addrEdit'),
     toast: $('toast'), mask: $('mask'), modal: $('modal'),
   };
 
   let items = [];               // 后端购物车数据
   const selected = new Set();   // 选中的 cartId
-  let addrOpen = false;
-  let receiver = { name: '', phone: '', address: '' };
+  let addresses = [];           // 收货地址簿
+  let address = null;           // 当前选中的收货地址
 
   function toast(msg, ms) {
     el.toast.textContent = msg;
@@ -189,45 +189,164 @@
     el.cSum.textContent = goods.toFixed(2).replace(/\.00$/, '');
   });
 
-  /* ---------- 收货信息 ---------- */
-  async function prefillReceiver() {
-    const res = await api.me();
-    if (res.code === 0) {
-      receiver.name = res.data.nickname || '';
-      receiver.phone = res.data.phone || '';
-      el.addrName.textContent = receiver.name + (receiver.phone ? ' · ' + mask(receiver.phone) : '');
-      el.addrText.textContent = receiver.address || '未填写地址，点击"修改"补充';
+  /* ---------- 收货地址 ---------- */
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+  const maskPhone = (p) => (p && p.length === 11 ? p.slice(0, 3) + '****' + p.slice(-4) : esc(p));
+
+  function pickOnMap(target) {
+    if (!window.AmapPicker || !AmapPicker.configured()) {
+      toast('请先配置高德 Key（js/map-key.js）与安全密钥（js/map-secret.js）');
+      return;
+    }
+    AmapPicker.open({
+      onPick: (p) => {
+        target.value = p.address;
+        toast('已回填地图地址，可继续补充门牌号');
+      },
+    });
+  }
+
+  function pickRegion(target) {
+    if (!window.RegionPicker || !window.AmapPicker || !AmapPicker.configured()) {
+      toast('请先配置高德 Key（js/map-key.js）与安全密钥（js/map-secret.js）');
+      return;
+    }
+    RegionPicker.open({ onPick: (text) => { target.value = text; } });
+  }
+
+  function composeAddress(region, detail) {
+    region = (region || '').trim();
+    detail = (detail || '').trim();
+    if (!region) return detail;
+    if (!detail) return region;
+    return detail.startsWith(region) ? detail : region + detail;
+  }
+
+  async function loadAddresses() {
+    const res = await api.addresses();
+    if (res.code !== 0) {
+      addresses = [];
+      address = null;
+      paintAddress();
+      return;
+    }
+    addresses = (res.data || []).map((a) => ({
+      addressId: a.addressId,
+      name: a.receiverName,
+      phone: a.receiverPhone,
+      address: a.receiverAddress,
+      isDefault: !!a.isDefault,
+    }));
+    address = addresses.find((a) => a.isDefault) || addresses[0] || null;
+    paintAddress();
+  }
+
+  function paintAddress() {
+    if (address) {
+      el.addrName.textContent = address.name + (address.phone ? ' · ' + maskPhone(address.phone) : '');
+      el.addrText.textContent = address.address;
+      el.addrEdit.textContent = '切换';
+    } else {
+      el.addrName.textContent = '请选择收货地址';
+      el.addrText.textContent = '下单前请先添加收货地址';
+      el.addrEdit.textContent = '添加';
     }
   }
-  const mask = (p) => (p && p.length === 11 ? p.slice(0, 3) + '****' + p.slice(-4) : p || '');
 
-  el.addrEdit.addEventListener('click', () => {
-    addrOpen = !addrOpen;
-    el.addrForm.style.display = addrOpen ? 'block' : 'none';
-    el.addrEdit.textContent = addrOpen ? '收起' : '修改';
-    if (addrOpen) $('fName').value = receiver.name;
-    if (addrOpen && !$('fPhone').value) $('fPhone').value = receiver.phone;
-  });
-
-  ['fName', 'fPhone', 'fAddr'].forEach((id) => {
-    $(id).addEventListener('input', () => {
-      receiver.name = $('fName').value.trim();
-      receiver.phone = $('fPhone').value.trim();
-      receiver.address = $('fAddr').value.trim();
-      el.addrName.textContent = (receiver.name || '未填写') + (receiver.phone ? ' · ' + mask(receiver.phone) : '');
-      el.addrText.textContent = receiver.address || '未填写地址';
+  function openAddressPicker() {
+    openModal(`
+      <h3>选择收货地址</h3>
+      <div id="pickList">
+        ${addresses.length ? addresses.map((a) => `
+          <div class="addr-opt${address && a.addressId === address.addressId ? ' on' : ''}" data-pick="${a.addressId}">
+            <div class="addr-main">
+              <div class="addr-name">${esc(a.name)}
+                <span style="font-size:13px;color:var(--c-text-2);font-weight:400">${maskPhone(a.phone)}</span>
+                ${a.isDefault ? '<span class="badge purple" style="margin-left:6px">默认</span>' : ''}
+              </div>
+              <div class="addr-text">${esc(a.address)}</div>
+            </div>
+            <div class="dot"></div>
+          </div>`).join('')
+        : '<p style="font-size:13px;color:var(--c-text-3)">还没有收货地址，请先新增。</p>'}
+      </div>
+      <div class="modal-foot" style="margin-top:16px">
+        <button class="btn btn-ghost" id="mAddAddr">新增地址</button>
+        <button class="btn btn-ghost" id="mCancel">取消</button>
+      </div>`);
+    $('mCancel').onclick = closeModal;
+    $('mAddAddr').onclick = openAddressForm;
+    document.querySelectorAll('#pickList [data-pick]').forEach((n) => {
+      n.onclick = () => {
+        address = addresses.find((a) => a.addressId === Number(n.dataset.pick)) || null;
+        paintAddress();
+        closeModal();
+      };
     });
-  });
+  }
+
+  function openAddressForm() {
+    openModal(`
+      <h3>新增收货地址</h3>
+      <div class="addr-field"><label>收货人</label><input id="aName" placeholder="如：李同学"></div>
+      <div class="addr-field"><label>手机号</label><input id="aPhone" maxlength="11" placeholder="11 位手机号"></div>
+      <div class="addr-field">
+        <label>所在地区</label>
+        <div class="region-input">
+          <input id="aRegion" readonly placeholder="省 / 市 / 区县 / 街道">
+          <button class="map-link" id="aRegionBtn" type="button">选择地区</button>
+        </div>
+      </div>
+      <div class="addr-field">
+        <label>详细地址</label>
+        <textarea id="aAddr" rows="2" placeholder="楼栋、门牌号等，如：东区 3 栋 201"></textarea>
+        <button class="map-link" id="aMap" type="button">地图选点</button>
+      </div>
+      <label class="addr-check"><input type="checkbox" id="aDef" ${addresses.length ? '' : 'checked'}> 设为默认地址</label>
+      <div class="modal-foot" style="margin-top:16px">
+        <button class="btn btn-ghost" id="mCancel">取消</button>
+        <button class="btn" id="mOk">保存</button>
+      </div>`);
+    $('mCancel').onclick = addresses.length ? openAddressPicker : closeModal;
+    $('mOk').onclick = async () => {
+      const name = $('aName').value.trim();
+      const phone = $('aPhone').value.trim();
+      const addr = composeAddress($('aRegion').value, $('aAddr').value);
+      if (!name || !phone || !addr) { toast('请填写收货人、手机号与地址'); return; }
+      if (!/^1\d{10}$/.test(phone)) { toast('请输入 11 位手机号'); return; }
+
+      const res = await api.createAddress({
+        receiverName: name,
+        receiverPhone: phone,
+        receiverAddress: addr,
+        isDefault: $('aDef').checked,
+      });
+      if (res.code !== 0) { toast(res.message); return; }
+      await loadAddresses();
+      const createdId = res.data && res.data.addressId;
+      const created = createdId != null ? addresses.find((a) => a.addressId === Number(createdId)) : null;
+      if (created) {
+        address = created;
+        paintAddress();
+      }
+      closeModal();
+      toast('地址已添加');
+    };
+    $('aRegionBtn').onclick = () => pickRegion($('aRegion'));
+    $('aMap').onclick = () => pickOnMap($('aRegion'));
+  }
+
+  el.addrEdit.addEventListener('click', openAddressPicker);
 
   /* ---------- 提交订单 ---------- */
   $('btnSubmitOrder').addEventListener('click', () => {
     const picked = selectedItems();
     if (!picked.length) { toast('请先选择要购买的商品'); return; }
-    if (!receiver.name || !receiver.phone || !receiver.address) {
-      toast('请先补充收货人、电话、地址');
-      addrOpen = true;
-      el.addrForm.style.display = 'block';
-      el.addrEdit.textContent = '收起';
+    if (!address) {
+      toast('请先选择收货地址');
+      openAddressPicker();
       return;
     }
 
@@ -244,7 +363,7 @@
       closeModal();
       const res = await api.createOrder({
         items: picked.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-        receiver: { name: receiver.name, phone: receiver.phone, address: receiver.address },
+        addressId: address.addressId,
       });
       if (res.code !== 0) { toast(res.message); return; }
 
@@ -276,7 +395,7 @@
   el.goHome.addEventListener('click', () => (location.href = 'home.html'));
 
   /* ---------- 启动 ---------- */
-  prefillReceiver();
+  loadAddresses();
   load();
 
   if ((location.hash || '').indexOf('confirm') >= 0) {

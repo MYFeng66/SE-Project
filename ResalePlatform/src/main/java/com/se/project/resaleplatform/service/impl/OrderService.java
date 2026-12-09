@@ -3,7 +3,8 @@ package com.se.project.resaleplatform.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.se.project.resaleplatform.dto.OrderForm;
+import com.se.project.resaleplatform.dto.form.OrderForm;
+import com.se.project.resaleplatform.dto.query.OrderQuery;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.CartItem;
 import com.se.project.resaleplatform.entity.OrderInfo;
@@ -190,10 +191,12 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
     // ==================== 查询 ====================
 
     @Override
-    public Result list(String view, String status, Integer page, Integer size) {
+    public Result list(OrderQuery query) {
+        String view = query.getView();
+        String status = query.getStatus();
         Long userId = UserHolder.requireUserId();
-        int p = page == null || page < 1 ? 1 : page;
-        int s = size == null || size < 1 ? 20 : Math.min(size, 50);
+        int p = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
+        int s = query.getSize() == null || query.getSize() < 1 ? 20 : Math.min(query.getSize(), 50);
 
         LambdaQueryWrapper<OrderInfo> qw = new LambdaQueryWrapper<>();
         if ("seller".equals(view)) {

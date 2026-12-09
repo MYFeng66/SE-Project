@@ -2,9 +2,9 @@ package com.se.project.resaleplatform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.se.project.resaleplatform.dto.LoginForm;
-import com.se.project.resaleplatform.dto.ProfileForm;
-import com.se.project.resaleplatform.dto.RegisterForm;
+import com.se.project.resaleplatform.dto.form.LoginForm;
+import com.se.project.resaleplatform.dto.form.ProfileForm;
+import com.se.project.resaleplatform.dto.form.RegisterForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.Appeal;
 import com.se.project.resaleplatform.entity.InviteCode;

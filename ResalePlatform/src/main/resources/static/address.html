@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>收货地址 · 二手交易</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="m">
+
+<div class="phone">
+
+  <div class="detail-head">
+    <button class="icon-btn" id="back" type="button" aria-label="返回">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>
+    </button>
+    <div class="title-line">收货地址</div>
+  </div>
+
+  <div class="scroll">
+    <div class="list" id="addrList"></div>
+    <div class="empty" id="addrEmpty" style="display:none">
+      <div class="ico">📍</div>
+      <p>还没有收货地址</p>
+      <span>添加后，下单时可直接选择</span>
+      <button class="btn" id="addFirst" type="button">新增地址</button>
+    </div>
+    <div style="height:80px"></div>
+  </div>
+
+  <div class="cart-foot" id="addrFoot">
+    <button class="btn" id="btnAdd" type="button" style="flex:1">新增收货地址</button>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+
+<script src="js/map-key.js"></script>
+<script src="js/map-secret.js"></script>
+<script src="js/map-picker.js"></script>
+<script src="js/region-picker.js"></script>
+<script src="js/api.js"></script>
+<script src="js/address.js"></script>
+</body>
+</html>

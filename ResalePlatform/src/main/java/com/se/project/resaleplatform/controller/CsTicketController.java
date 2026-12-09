@@ -1,10 +1,10 @@
 package com.se.project.resaleplatform.controller;
 
+import com.se.project.resaleplatform.dto.form.ContentForm;
+import com.se.project.resaleplatform.dto.form.RemarkForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.service.ICsTicketService;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 /** 客服工作台（M6）：工单处理 */
 @RestController
@@ -25,13 +25,13 @@ public class CsTicketController {
 
     /** 客服回复工单 */
     @PostMapping("/{id}/reply")
-    public Result reply(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        return ticketService.reply(id, body.get("content"));
+    public Result reply(@PathVariable Long id, @RequestBody ContentForm form) {
+        return ticketService.reply(id, form.getContent());
     }
 
     /** 转派管理员，remark 选填 */
     @PostMapping("/{id}/forward")
-    public Result forward(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
-        return ticketService.forward(id, body == null ? null : body.get("remark"));
+    public Result forward(@PathVariable Long id, @RequestBody(required = false) RemarkForm form) {
+        return ticketService.forward(id, form == null ? null : form.getRemark());
     }
 }

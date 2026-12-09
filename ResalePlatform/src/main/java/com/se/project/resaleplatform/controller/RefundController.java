@@ -1,10 +1,9 @@
 package com.se.project.resaleplatform.controller;
 
+import com.se.project.resaleplatform.dto.form.AgreeRemarkForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.service.IOrderService;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 /** 退款处理（买家申请入口在 OrderController，这里只放卖家与管理员动作） */
 @RestController
@@ -31,9 +30,8 @@ public class RefundController {
 
     /** 管理员裁决退款 */
     @PostMapping("/{id}/judge")
-    public Result judge(@PathVariable Long id, @RequestBody Map<String, Object> body) {
-        Boolean agree = Boolean.TRUE.equals(body.get("agree"));
-        Object remark = body.get("remark");
-        return orderService.judgeRefund(id, agree, remark == null ? null : remark.toString());
+    public Result judge(@PathVariable Long id, @RequestBody AgreeRemarkForm form) {
+        Boolean agree = Boolean.TRUE.equals(form.getAgree());
+        return orderService.judgeRefund(id, agree, form.getRemark());
     }
 }

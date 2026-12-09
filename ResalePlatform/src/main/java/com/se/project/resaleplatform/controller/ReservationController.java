@@ -1,10 +1,10 @@
 package com.se.project.resaleplatform.controller;
 
+import com.se.project.resaleplatform.dto.form.ReasonForm;
+import com.se.project.resaleplatform.dto.form.ReservationForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.service.IReservationService;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 /** 预约（M3） */
 @RestController
@@ -19,8 +19,8 @@ public class ReservationController {
 
     /** 买家发起预约 */
     @PostMapping
-    public Result create(@RequestBody Map<String, Long> body) {
-        return reservationService.create(body.get("productId"));
+    public Result create(@RequestBody ReservationForm form) {
+        return reservationService.create(form.getProductId());
     }
 
     /** 买家取消预约 */
@@ -49,7 +49,7 @@ public class ReservationController {
 
     /** 卖家拒绝预约 */
     @PostMapping("/{id}/reject")
-    public Result reject(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
-        return reservationService.reject(id, body == null ? null : body.get("reason"));
+    public Result reject(@PathVariable Long id, @RequestBody(required = false) ReasonForm form) {
+        return reservationService.reject(id, form == null ? null : form.getReason());
     }
 }

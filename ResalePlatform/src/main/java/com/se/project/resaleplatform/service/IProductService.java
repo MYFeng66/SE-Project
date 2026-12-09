@@ -1,11 +1,10 @@
 package com.se.project.resaleplatform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.se.project.resaleplatform.dto.ProductForm;
+import com.se.project.resaleplatform.dto.form.ProductForm;
+import com.se.project.resaleplatform.dto.query.ProductQuery;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.Product;
-
-import java.math.BigDecimal;
 
 /**
  * 商品（M2）：卖家侧的增删改与状态流转、管理员侧的审核。
@@ -13,8 +12,7 @@ import java.math.BigDecimal;
 public interface IProductService extends IService<Product> {
 
     /** 商品列表（首页/搜索）：仅已发布，支持筛选、排序、分页 */
-    Result list(String keyword, String category, BigDecimal minPrice, BigDecimal maxPrice,
-                String sort, Integer page, Integer size);
+    Result list(ProductQuery query);
 
     /** 商品详情，浏览量 +1 */
     Result detail(Long id);

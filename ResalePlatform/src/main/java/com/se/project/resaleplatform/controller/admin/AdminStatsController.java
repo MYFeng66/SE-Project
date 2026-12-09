@@ -1,5 +1,6 @@
 package com.se.project.resaleplatform.controller.admin;
 
+import com.se.project.resaleplatform.dto.query.AdminLogQuery;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.service.IStatsService;
 import org.springframework.web.bind.annotation.*;
@@ -23,10 +24,7 @@ public class AdminStatsController {
 
     /** 操作日志，可按操作人与操作类型筛选 */
     @GetMapping("/logs")
-    public Result logs(@RequestParam(required = false) Long operatorId,
-                       @RequestParam(required = false) String type,
-                       @RequestParam(required = false) Integer page,
-                       @RequestParam(required = false) Integer size) {
-        return statsService.logs(operatorId, type, page, size);
+    public Result logs(AdminLogQuery query) {
+        return statsService.logs(query);
     }
 }

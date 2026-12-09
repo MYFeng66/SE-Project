@@ -1,5 +1,6 @@
 package com.se.project.resaleplatform.service;
 
+import com.se.project.resaleplatform.dto.query.AdminLogQuery;
 import com.se.project.resaleplatform.dto.Result;
 
 /** 统计与操作日志（M7） */
@@ -12,5 +13,5 @@ public interface IStatsService {
     Result adminStats();
 
     /** 操作日志，可按操作人与类型筛选，分页返回 */
-    Result logs(Long operatorId, String type, Integer page, Integer size);
+    Result logs(AdminLogQuery query);
 }

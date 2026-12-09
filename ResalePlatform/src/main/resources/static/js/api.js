@@ -141,6 +141,20 @@
   // 修改个人资料，契约：POST /auth/profile { nickname, avatarUrl }
   api.updateProfile = (data) => post('/auth/profile', data);
 
+  /* ---------- 收货地址簿 ----------
+     契约：GET /addresses → data: [{addressId, receiverName, receiverPhone, receiverAddress, isDefault}]
+           POST /addresses / PUT /addresses/{id} 同字段；POST /addresses/{id}/default 设默认
+  ---------- */
+  api.addresses = () => get('/addresses');
+
+  api.createAddress = (data) => post('/addresses', data);
+
+  api.updateAddress = (id, data) => put('/addresses/' + id, data);
+
+  api.deleteAddress = (id) => del('/addresses/' + id);
+
+  api.setDefaultAddress = (id) => post('/addresses/' + id + '/default');
+
   // 图片/头像上传，契约：POST /upload/image?type=product|avatar|review（multipart）→ data.url
   api.uploadImage = async (file, type) => {
     const fd = new FormData();

@@ -1,11 +1,10 @@
 package com.se.project.resaleplatform.controller;
 
-import com.se.project.resaleplatform.dto.ProductForm;
+import com.se.project.resaleplatform.dto.form.ProductForm;
+import com.se.project.resaleplatform.dto.query.ProductQuery;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.service.IProductService;
 import org.springframework.web.bind.annotation.*;
-
-import java.math.BigDecimal;
 
 /** 商品（M2）卖家与公开接口 */
 @RestController
@@ -20,14 +19,8 @@ public class ProductController {
 
     /** 首页列表与搜索 */
     @GetMapping
-    public Result list(@RequestParam(required = false) String keyword,
-                       @RequestParam(required = false) String category,
-                       @RequestParam(required = false) BigDecimal minPrice,
-                       @RequestParam(required = false) BigDecimal maxPrice,
-                       @RequestParam(required = false) String sort,
-                       @RequestParam(required = false) Integer page,
-                       @RequestParam(required = false) Integer size) {
-        return productService.list(keyword, category, minPrice, maxPrice, sort, page, size);
+    public Result list(ProductQuery query) {
+        return productService.list(query);
     }
 
 

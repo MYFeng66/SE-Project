@@ -1,8 +1,8 @@
 package com.se.project.resaleplatform.controller;
 
-import com.se.project.resaleplatform.dto.LoginForm;
-import com.se.project.resaleplatform.dto.ProfileForm;
-import com.se.project.resaleplatform.dto.RegisterForm;
+import com.se.project.resaleplatform.dto.form.LoginForm;
+import com.se.project.resaleplatform.dto.form.ProfileForm;
+import com.se.project.resaleplatform.dto.form.RegisterForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.service.IUserService;
 import org.springframework.web.bind.annotation.*;

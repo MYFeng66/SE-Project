@@ -1,10 +1,10 @@
 package com.se.project.resaleplatform.controller;
 
+import com.se.project.resaleplatform.dto.form.ContentForm;
+import com.se.project.resaleplatform.dto.form.ReviewCreateForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.service.IReviewService;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 /** 评价（M5） */
 @RestController
@@ -19,17 +19,15 @@ public class ReviewController {
 
     /** 提交评价 */
     @PostMapping
-    public Result create(@RequestBody Map<String, Object> body) {
-        Byte rating = body.get("rating") == null ? null
-                : Byte.valueOf(body.get("rating").toString());
-        return reviewService.create((String) body.get("orderNo"), rating,
-                (String) body.get("content"), (String) body.get("images"));
+    public Result create(@RequestBody ReviewCreateForm form) {
+        return reviewService.create(form.getOrderNo(), form.getRating(),
+                form.getContent(), form.getImages());
     }
 
     /** 追评 */
     @PostMapping("/{id}/append")
-    public Result append(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        return reviewService.append(id, body.get("content"));
+    public Result append(@PathVariable Long id, @RequestBody ContentForm form) {
+        return reviewService.append(id, form.getContent());
     }
 
     /** 删除评价（逻辑删除） */
@@ -40,8 +38,8 @@ public class ReviewController {
 
     /** 卖家回评 */
     @PostMapping("/{id}/reply")
-    public Result reply(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        return reviewService.reply(id, body.get("content"));
+    public Result reply(@PathVariable Long id, @RequestBody ContentForm form) {
+        return reviewService.reply(id, form.getContent());
     }
 
     /** 某个卖家的评价列表 */

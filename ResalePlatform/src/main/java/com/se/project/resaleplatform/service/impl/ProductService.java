@@ -4,7 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.se.project.resaleplatform.dto.ProductForm;
+import com.se.project.resaleplatform.dto.form.ProductForm;
+import com.se.project.resaleplatform.dto.query.ProductQuery;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.*;
 import com.se.project.resaleplatform.mapper.*;
@@ -53,10 +54,14 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
     // ==================== 查询 ====================
 
     @Override
-    public Result list(String keyword, String category, BigDecimal minPrice, BigDecimal maxPrice,
-                       String sort, Integer page, Integer size) {
-        int p = page == null || page < 1 ? 1 : page;
-        int s = size == null || size < 1 ? 20 : Math.min(size, 50);
+    public Result list(ProductQuery query) {
+        String keyword = query.getKeyword();
+        String category = query.getCategory();
+        BigDecimal minPrice = query.getMinPrice();
+        BigDecimal maxPrice = query.getMaxPrice();
+        String sort = query.getSort();
+        int p = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
+        int s = query.getSize() == null || query.getSize() < 1 ? 20 : Math.min(query.getSize(), 50);
 
         LambdaQueryWrapper<Product> qw = new LambdaQueryWrapper<Product>()
                 .eq(Product::getStatus, "PUBLISHED")

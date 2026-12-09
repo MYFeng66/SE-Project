@@ -1,4 +1,4 @@
-package com.se.project.resaleplatform.dto;
+package com.se.project.resaleplatform.dto.form;
 
 import lombok.Data;
 

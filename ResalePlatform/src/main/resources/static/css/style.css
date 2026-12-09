@@ -1222,6 +1222,94 @@ body.m .phone { height: 100vh; min-height: 0; }
 }
 .addr-field input:focus, .addr-field textarea:focus { border-color: var(--c-primary); }
 
+/* 收货地址簿与地址选择 */
+.addr-actions {
+  display: flex; justify-content: flex-end; gap: 8px;
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--c-line);
+}
+.addr-actions .btn-s { height: 28px; padding: 0 10px; }
+.addr-check {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 14px; font-size: 13px; color: var(--c-text-2); cursor: pointer;
+}
+.addr-check input { accent-color: var(--c-primary); }
+.addr-opt {
+  display: flex; align-items: center; gap: 12px;
+  border: 1px solid var(--c-line); border-radius: 12px;
+  padding: 12px 14px; cursor: pointer;
+}
+.addr-opt + .addr-opt { margin-top: 10px; }
+.addr-opt.on { border-color: var(--c-primary); background: var(--c-primary-light); }
+.addr-opt .dot { width: 16px; height: 16px; flex: none; border-radius: 999px; border: 1.5px solid #D6D2E6; }
+.addr-opt.on .dot { border-color: var(--c-primary); background: radial-gradient(circle at center, var(--c-primary) 45%, transparent 47%); }
+
+/* 地图选点 / 地区级联选择 */
+.map-pick, .region-pick {
+  position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 390px; max-width: 100%;
+  background: var(--c-bg); z-index: 300;
+  display: none; flex-direction: column;
+  box-shadow: 0 0 40px rgba(31, 32, 51, .25);
+}
+.map-pick.show, .region-pick.show { display: flex; }
+.map-pick-map { position: relative; flex: 1; min-height: 0; }
+.map-pick-map #mapCanvas { position: absolute; inset: 0; }
+.map-pick-pin {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -92%);
+  pointer-events: none; z-index: 2;
+  filter: drop-shadow(0 4px 6px rgba(31, 32, 51, .35));
+}
+.map-pick-pin::after {
+  content: ''; position: absolute; left: 50%; bottom: -7px;
+  transform: translateX(-50%);
+  width: 7px; height: 7px; border-radius: 999px;
+  background: rgba(31, 32, 51, .28);
+}
+.map-pick-card {
+  background: var(--c-card); border-top: 1px solid var(--c-line);
+  padding: 16px var(--sp-page) 20px;
+}
+.map-pick-card .addr-name { font-size: 15px; font-weight: 500; }
+.map-pick-card .addr-text { font-size: 13px; color: var(--c-text-2); margin-top: 4px; line-height: 1.5; min-height: 20px; }
+.map-pick-card .btn { margin-top: 14px; }
+.map-link {
+  margin-top: 8px; padding: 0; border: 0; background: transparent;
+  color: var(--c-primary); font-size: 13px; cursor: pointer; font-family: inherit;
+}
+
+/* 省 / 市 / 区县 / 街道 级联选择 */
+.region-input { display: flex; align-items: center; gap: 10px; }
+.region-input input { flex: 1; min-width: 0; }
+.region-input .map-link { margin-top: 0; flex: none; }
+.region-tabs {
+  display: flex; gap: 14px; align-items: center;
+  padding: 0 var(--sp-page); height: 44px;
+  background: var(--c-card); border-bottom: 1px solid var(--c-line);
+  overflow-x: auto; scrollbar-width: none;
+}
+.region-tabs::-webkit-scrollbar { display: none; }
+.region-tab {
+  flex: none; max-width: 96px; height: 44px; padding: 0;
+  border: 0; border-bottom: 2px solid transparent;
+  background: transparent; cursor: pointer; font-family: inherit;
+  font-size: 13px; color: var(--c-text-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.region-tab.filled { color: var(--c-text); }
+.region-tab.on { color: var(--c-primary); font-weight: 600; border-bottom-color: var(--c-primary); }
+.region-list { flex: 1; min-height: 0; overflow-y: auto; background: var(--c-card); }
+.region-item {
+  display: flex; justify-content: space-between; align-items: center;
+  width: 100%; padding: 14px var(--sp-page);
+  border: 0; border-bottom: 1px solid var(--c-line);
+  background: transparent; font-family: inherit; font-size: 15px;
+  color: var(--c-text); text-align: left; cursor: pointer;
+}
+.region-item i { font-style: normal; color: #C9C5DA; }
+.region-tip { padding: 36px var(--sp-page); text-align: center; font-size: 13px; color: var(--c-text-3); }
+.region-foot { background: var(--c-card); border-top: 1px solid var(--c-line); padding: 12px var(--sp-page) 20px; }
+
 /* ==========================================================
    界面7 订单详情与支付
    ========================================================== */

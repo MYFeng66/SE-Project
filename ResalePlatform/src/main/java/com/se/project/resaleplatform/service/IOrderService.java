@@ -1,7 +1,8 @@
 package com.se.project.resaleplatform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.se.project.resaleplatform.dto.OrderForm;
+import com.se.project.resaleplatform.dto.form.OrderForm;
+import com.se.project.resaleplatform.dto.query.OrderQuery;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.OrderInfo;
 import com.se.project.resaleplatform.entity.Reservation;
@@ -16,7 +17,7 @@ public interface IOrderService extends IService<OrderInfo> {
     Result create(OrderForm form);
 
     /** 订单列表：view=buyer/seller，可按状态筛选，分页返回 */
-    Result list(String view, String status, Integer page, Integer size);
+    Result list(OrderQuery query);
 
     /** 订单详情（仅买卖双方、管理员、客服可见） */
     Result detail(String orderNo);

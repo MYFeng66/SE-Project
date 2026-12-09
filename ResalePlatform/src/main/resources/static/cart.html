@@ -38,17 +38,10 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"></path><circle cx="12" cy="11" r="2.2"></circle></svg>
           </div>
           <div class="addr-main">
-            <div class="addr-name" id="addrName">李同学 · 138****8888</div>
-            <div class="addr-text" id="addrText">某大学东区 3 栋 201</div>
+            <div class="addr-name" id="addrName">请选择收货地址</div>
+            <div class="addr-text" id="addrText">下单前请先添加收货地址</div>
           </div>
-          <button class="addr-edit" id="addrEdit" type="button">修改</button>
-        </div>
-
-        <!-- 编辑态（预填，可改） -->
-        <div id="addrForm" style="display:none">
-          <div class="addr-field"><label>收货人</label><input id="fName" value="李同学"></div>
-          <div class="addr-field"><label>手机号</label><input id="fPhone" value="13800008888"></div>
-          <div class="addr-field"><label>收货地址</label><textarea id="fAddr" rows="2">某大学东区 3 栋 201</textarea></div>
+          <button class="addr-edit" id="addrEdit" type="button">选择</button>
         </div>
       </div>
 
@@ -89,6 +82,10 @@
 <div class="toast" id="toast"></div>
 <div class="mask" id="mask"><div class="modal" id="modal"></div></div>
 
+<script src="js/map-key.js"></script>
+<script src="js/map-secret.js"></script>
+<script src="js/map-picker.js"></script>
+<script src="js/region-picker.js"></script>
 <script src="js/api.js"></script>
 <script src="js/cart.js"></script>
 </body>

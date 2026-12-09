@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.conditions.query.QueryChainWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.se.project.resaleplatform.dto.query.MessageQuery;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.Conversation;
 import com.se.project.resaleplatform.entity.Message;
@@ -84,18 +85,19 @@ public class MessageService extends ServiceImpl<MessageMapper, Message> implemen
     }
 
     @Override
-    public Result getMessages(Long conversationId, Long beforeId, Long lastId,  int pageSize) {
+    public Result getMessages(Long conversationId, MessageQuery query) {
+        int pageSize = query.getSize() == null ? 50 : query.getSize();
         LambdaQueryWrapper<Message> qw = new LambdaQueryWrapper<>();
         qw.eq(Message::getConversationId, conversationId);
 
-        //1. 轮询：lastId 有值：直接返回所有id比ta大的消息
-        if (lastId != null){
-            qw.gt(Message::getId, lastId).orderByAsc(Message::getId);
+        //1. 轮询：afterId 有值：直接返回所有id比ta大的消息
+        if (query.getAfterId() != null){
+            qw.gt(Message::getId, query.getAfterId()).orderByAsc(Message::getId);
             return Result.success(list(qw));
         }
         //2. 首次进入会话界面的消息 上滑查找历史消息
-        if (beforeId != null){
-            qw.lt(Message::getId, beforeId);
+        if (query.getBeforeId() != null){
+            qw.lt(Message::getId, query.getBeforeId());
         }
         qw.orderByDesc(Message::getId).last("limit " + pageSize);
         List<Message> messages = list(qw);

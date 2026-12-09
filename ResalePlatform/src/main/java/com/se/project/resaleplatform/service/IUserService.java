@@ -1,9 +1,9 @@
 package com.se.project.resaleplatform.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.se.project.resaleplatform.dto.LoginForm;
-import com.se.project.resaleplatform.dto.ProfileForm;
-import com.se.project.resaleplatform.dto.RegisterForm;
+import com.se.project.resaleplatform.dto.form.LoginForm;
+import com.se.project.resaleplatform.dto.form.ProfileForm;
+import com.se.project.resaleplatform.dto.form.RegisterForm;
 import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.User;
 
