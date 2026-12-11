@@ -2,6 +2,7 @@ package com.se.project.resaleplatform.interceptor;
 
 import com.se.project.resaleplatform.exception.BusinessException;
 import com.se.project.resaleplatform.utils.RedisConstants;
+import com.se.project.resaleplatform.utils.Role;
 import com.se.project.resaleplatform.utils.UserHolder;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -43,7 +44,7 @@ public class LoginInterceptor implements HandlerInterceptor {
 
         String[] parts = value.split(":");
         Long userId = Long.valueOf(parts[0]);
-        String role = parts.length > 1 ? parts[1] : "USER";
+        String role = parts.length > 1 ? parts[1] : Role.USER;
         UserHolder.set(userId, role, token);
         redis.expire(key, Duration.ofMinutes(RedisConstants.TOKEN_TTL_MINUTES));
 
@@ -52,10 +53,10 @@ public class LoginInterceptor implements HandlerInterceptor {
     }
 
     private void checkRole(String uri, String role) {
-        if (uri.startsWith("/admin/") && !"ADMIN".equals(role)) {
+        if (uri.startsWith("/admin/") && !Role.ADMIN.equals(role)) {
             throw new BusinessException("无权访问，仅管理员可操作");
         }
-        if (uri.startsWith("/cs/") && !"CUSTOMER_SERVICE".equals(role)) {
+        if (uri.startsWith("/cs/") && !Role.CUSTOMER_SERVICE.equals(role)) {
             throw new BusinessException("无权访问，仅客服可操作");
         }
     }

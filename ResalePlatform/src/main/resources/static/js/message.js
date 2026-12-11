@@ -40,6 +40,7 @@
   let meAvatar = '';
   let chats = [];
   let current = null;
+  let externalEntry = false;
   let pollTimer = null;
 
   const PAGE = 50;
@@ -121,7 +122,7 @@
     const row = e.target.closest('.conv');
     if (!row) return;
     const item = chats.find((c) => c.id === row.dataset.id && c.type === row.dataset.type);
-    if (item) openChat(item);
+    if (item) { externalEntry = false; openChat(item); }
   });
 
   function showNotice(text) {
@@ -158,6 +159,7 @@
   }
 
   function closeChat() {
+    externalEntry = false;
     current = null;
     clearInterval(pollTimer);
     pollTimer = null;
@@ -168,7 +170,14 @@
     loadConversations();
   }
 
-  $('chatBack').addEventListener('click', closeChat);
+  // 从外部页面带参进入的会话：返回来源页；从会话列表进入的：切回列表
+  $('chatBack').addEventListener('click', () => {
+    if (!externalEntry) { closeChat(); return; }
+    if (history.length > 1) { history.back(); return; }
+    const ref = document.referrer;
+    if (ref && ref.startsWith(location.origin)) { location.href = ref; return; }
+    closeChat();
+  });
 
   async function loadConversations() {
     const [meRes, r] = await Promise.all([api.me(), api.listConversations()]);
@@ -207,7 +216,7 @@
         item = { id: String(qid), type: 'SELLER', name: p.get('peerName') || '会话', avatar: '', last: '', time: '', unread: 0 };
       }
     }
-    if (item) openChat(item);
+    if (item) { externalEntry = true; openChat(item); }
   }
 
   const extractList = (data) => Array.isArray(data) ? data : ((data && data.list) || []);

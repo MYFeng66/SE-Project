@@ -200,7 +200,7 @@
 
   /* ---------- 顶部草稿箱 ---------- */
   el.btnDraftTop.addEventListener('click', () => (location.href = 'my.html#tab=DRAFT'));
-  el.back.addEventListener('click', () => (history.length > 1 ? history.back() : (location.href = 'home.html')));
+  el.back.addEventListener('click', () => (location.href = 'home.html'));
 
   /* ---------- 编辑模式：#edit&id=xx ---------- */
   const hash = location.hash || '';

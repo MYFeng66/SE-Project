@@ -345,6 +345,8 @@
 
   api.createOrder = (payload) => post('/orders', payload);
 
+  api.deleteOrder = (no) => del('/orders/' + no);
+
   api.myReservations = async (status) => {
     const r = await get('/reservations/mine' + qs({ status }));
     if (r.code !== 0) return r;

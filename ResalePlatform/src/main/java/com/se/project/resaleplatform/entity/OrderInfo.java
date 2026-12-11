@@ -50,6 +50,24 @@ public class OrderInfo implements Serializable {
     private Long sellerId;
 
     /**
+     * 商品 id
+     */
+    @TableField("product_id")
+    private Long productId;
+
+    /**
+     * 下单时标题快照
+     */
+    @TableField("title_snapshot")
+    private String titleSnapshot;
+
+    /**
+     * 下单时首图快照
+     */
+    @TableField("cover_url")
+    private String coverUrl;
+
+    /**
      * 订单总额
      */
     @TableField("total_amount")
@@ -114,6 +132,19 @@ public class OrderInfo implements Serializable {
      */
     @TableField("cancel_reason")
     private String cancelReason;
+
+    /**
+     * 买家删除
+     */
+    @TableField("buyer_deleted")
+    private Boolean buyerDeleted;
+
+    /**
+     * 卖家删除
+     */
+    @TableField("seller_deleted")
+    private Boolean sellerDeleted;
+
 
     /**
      * 创建时间

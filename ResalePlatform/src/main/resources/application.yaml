@@ -28,3 +28,7 @@ mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
 
+resale:
+  # 图片存储根目录（三个子目录 ProductPics / IconPics / ReviewPics 都在其下）
+  pic-base: D:/Study/Projects/SEProject/ResalePlatform/Pics
+

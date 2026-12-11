@@ -147,7 +147,7 @@
     };
   }
 
-  el.back.addEventListener('click', () => history.length > 1 ? history.back() : (location.href = 'me.html'));
+  el.back.addEventListener('click', () => (location.href = 'me.html'));
   el.goHome.addEventListener('click', () => (location.href = 'home.html'));
 
   load();

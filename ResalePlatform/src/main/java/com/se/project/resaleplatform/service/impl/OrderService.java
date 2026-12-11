@@ -1,21 +1,44 @@
 package com.se.project.resaleplatform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.se.project.resaleplatform.config.BusinessException;
 import com.se.project.resaleplatform.dto.form.OrderForm;
 import com.se.project.resaleplatform.dto.query.OrderQuery;
-import com.se.project.resaleplatform.dto.Result;
-import com.se.project.resaleplatform.entity.*;
-import com.se.project.resaleplatform.mapper.*;
+import com.se.project.resaleplatform.entity.CartItem;
+import com.se.project.resaleplatform.entity.OrderInfo;
+import com.se.project.resaleplatform.entity.Payment;
+import com.se.project.resaleplatform.entity.Product;
+import com.se.project.resaleplatform.entity.ProductImage;
+import com.se.project.resaleplatform.entity.RefundRequest;
+import com.se.project.resaleplatform.entity.Reservation;
+import com.se.project.resaleplatform.entity.Ticket;
+import com.se.project.resaleplatform.entity.User;
+import com.se.project.resaleplatform.entity.UserAddress;
+import com.se.project.resaleplatform.exception.BusinessException;
+import com.se.project.resaleplatform.mapper.CartItemMapper;
+import com.se.project.resaleplatform.mapper.OrderInfoMapper;
+import com.se.project.resaleplatform.mapper.PaymentMapper;
+import com.se.project.resaleplatform.mapper.ProductImageMapper;
+import com.se.project.resaleplatform.mapper.ProductMapper;
+import com.se.project.resaleplatform.mapper.RefundRequestMapper;
+import com.se.project.resaleplatform.mapper.ReservationMapper;
+import com.se.project.resaleplatform.mapper.TicketMapper;
+import com.se.project.resaleplatform.mapper.UserAddressMapper;
+import com.se.project.resaleplatform.mapper.UserMapper;
 import com.se.project.resaleplatform.service.IOrderService;
+import com.se.project.resaleplatform.utils.OrderStatus;
+import com.se.project.resaleplatform.utils.PageConstants;
+import com.se.project.resaleplatform.utils.ProductStatus;
+import com.se.project.resaleplatform.utils.RefundStage;
+import com.se.project.resaleplatform.utils.Role;
+import com.se.project.resaleplatform.utils.TicketStatus;
 import com.se.project.resaleplatform.utils.UserHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -29,7 +52,6 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
 
     private static final DateTimeFormatter NO_FMT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
-    private final OrderItemMapper orderItemMapper;
     private final ProductMapper productMapper;
     private final ProductImageMapper imageMapper;
     private final PaymentMapper paymentMapper;
@@ -40,12 +62,11 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
     private final UserMapper userMapper;
     private final UserAddressMapper userAddressMapper;
 
-    public OrderService(OrderItemMapper orderItemMapper, ProductMapper productMapper,
+    public OrderService(ProductMapper productMapper,
                         ProductImageMapper imageMapper, PaymentMapper paymentMapper,
                         ReservationMapper reservationMapper, RefundRequestMapper refundMapper,
                         TicketMapper ticketMapper, CartItemMapper cartItemMapper,
                         UserMapper userMapper, UserAddressMapper userAddressMapper) {
-        this.orderItemMapper = orderItemMapper;
         this.productMapper = productMapper;
         this.imageMapper = imageMapper;
         this.paymentMapper = paymentMapper;
@@ -61,49 +82,35 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result createUnpaidOrder(Reservation reservation) {
+    public Map<String, Object> createUnpaidOrder(Reservation reservation) {
         Product product = productMapper.selectById(reservation.getProductId());
         if (product == null) {
-            return Result.fail("商品不存在");
+            throw new BusinessException("商品不存在");
         }
-        if (!"PUBLISHED".equals(product.getStatus())) {
-            return Result.fail("商品当前状态不允许生成订单");
+        if (!ProductStatus.PUBLISHED.equals(product.getStatus())) {
+            throw new BusinessException("商品当前状态不允许生成订单");
         }
         User buyer = userMapper.selectById(reservation.getBuyerId());
+        String receiverName = buyer == null ? "待补充" : buyer.getNickname();
+        String receiverPhone = buyer == null ? "待补充" : buyer.getPhone();
 
-        OrderInfo order = new OrderInfo();
-        order.setOrderNo(nextOrderNo());
-        order.setBuyerId(reservation.getBuyerId());
-        order.setSellerId(product.getSellerId());
-        order.setTotalAmount(product.getPrice());
-        order.setStatus("UNPAID");
-        order.setReceiverName(buyer == null ? "待补充" : buyer.getNickname());
-        order.setReceiverPhone(buyer == null ? "待补充" : buyer.getPhone());
-        order.setReceiverAddress("待买家补充");
+        OrderInfo order = buildUnpaidOrder(product, reservation.getBuyerId(),
+                receiverName, receiverPhone, "待买家补充");
         save(order);
 
-        OrderItem item = new OrderItem();
-        item.setOrderId(order.getId());
-        item.setProductId(product.getId());
-        item.setTitleSnapshot(product.getTitle());
-        item.setCoverUrl(firstImage(product.getId()));
-        item.setPrice(product.getPrice());
-        item.setQuantity(1);
-        orderItemMapper.insert(item);
-
         // 二手单件：下单即锁定商品
-        product.setStatus("SOLD_OUT");
+        product.setStatus(ProductStatus.SOLD_OUT);
         productMapper.updateById(product);
 
         reservation.setOrderId(order.getId());
         reservationMapper.updateById(reservation);
 
-        return Result.success(orderView(order));
+        return orderView(order);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result create(OrderForm form) {
+    public Map<String, Object> create(OrderForm form) {
         Long buyerId = UserHolder.requireUserId();
         if (form == null) {
             throw new BusinessException("请选择要购买的商品");
@@ -114,12 +121,10 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
             throw new BusinessException("请选择要购买的商品");
         }
 
-        Long addressId = form.getAddressId();
-        UserAddress address = userAddressMapper.selectById(addressId);
+        UserAddress address = userAddressMapper.selectById(form.getAddressId());
         String receiverName = address.getName();
         String receiverPhone = address.getPhone();
         String receiverAddress = address.getAddress();
-
         if (address.getAddress() == null
                 || !StringUtils.hasText(receiverName)
                 || !StringUtils.hasText(receiverPhone)
@@ -128,104 +133,94 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
         }
 
         List<Product> products = new ArrayList<>();
-        BigDecimal total = BigDecimal.ZERO;
         Long sellerId = null;
         for (OrderForm.Item it : items) {
             Product p = productMapper.selectById(it.getProductId());
             if (p == null || Boolean.TRUE.equals(p.getDeleted())) {
-                throw new BusinessException ("商品不存在");
+                throw new BusinessException("商品不存在");
             }
-            if (!"PUBLISHED".equals(p.getStatus())) {
-                throw new BusinessException ("商品【" + p.getTitle() + "】当前不可购买");
+            if (!ProductStatus.PUBLISHED.equals(p.getStatus())) {
+                throw new BusinessException("商品【" + p.getTitle() + "】当前不可购买");
             }
             if (p.getSellerId().equals(buyerId)) {
-                throw new BusinessException ("不能购买自己发布的商品");
+                throw new BusinessException("不能购买自己发布的商品");
             }
             if (sellerId == null) {
                 sellerId = p.getSellerId();
             } else if (!sellerId.equals(p.getSellerId())) {
-                throw new BusinessException ("一次只能结算同一卖家的商品");
+                throw new BusinessException("一次只能结算同一卖家的商品");
             }
             products.add(p);
-            total = total.add(p.getPrice());
         }
 
-        OrderInfo order = new OrderInfo();
-        order.setOrderNo(nextOrderNo());
-        order.setBuyerId(buyerId);
-        order.setSellerId(sellerId);
-        order.setTotalAmount(total);
-        order.setStatus("UNPAID");
-        order.setReceiverName(receiverName);
-        order.setReceiverPhone(receiverPhone);
-        order.setReceiverAddress(receiverAddress);
-        save(order);
-
+        // 一商品一订单：每件商品单独成单，快照直接写入订单主表
+        List<String> orderNos = new ArrayList<>();
         for (Product p : products) {
-            OrderItem item = new OrderItem();
-            item.setOrderId(order.getId());
-            item.setProductId(p.getId());
-            item.setTitleSnapshot(p.getTitle());
-            item.setCoverUrl(firstImage(p.getId()));
-            item.setPrice(p.getPrice());
-            item.setQuantity(1);
-            orderItemMapper.insert(item);
+            OrderInfo order = buildUnpaidOrder(p, buyerId, receiverName, receiverPhone, receiverAddress);
+            save(order);
 
-            p.setStatus("SOLD_OUT");
+            p.setStatus(ProductStatus.SOLD_OUT);
             productMapper.updateById(p);
 
             cartItemMapper.delete(new LambdaQueryWrapper<CartItem>()
                     .eq(CartItem::getBuyerId, buyerId)
                     .eq(CartItem::getProductId, p.getId()));
+
+            orderNos.add(order.getOrderNo());
         }
 
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("orderNo", order.getOrderNo());
-        data.put("status", order.getStatus());
-        data.put("totalAmount", order.getTotalAmount());
-        return Result.success(data);
+        data.put("orderNos", orderNos);
+        data.put("count", orderNos.size());
+        return data;
     }
 
     // ==================== 查询 ====================
 
     @Override
-    public Result list(OrderQuery query) {
+    public IPage<Map<String, Object>> pageOrders(OrderQuery query) {
         String view = query.getView();
         String status = query.getStatus();
         Long userId = UserHolder.requireUserId();
-        int p = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
-        int s = query.getSize() == null || query.getSize() < 1 ? 20 : Math.min(query.getSize(), 50);
+        int page = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
+        int size = query.getSize() == null || query.getSize() < 1
+                ? PageConstants.DEFAULT_PAGE_SIZE
+                : Math.min(query.getSize(), PageConstants.MAX_PAGE_SIZE);
 
         LambdaQueryWrapper<OrderInfo> qw = new LambdaQueryWrapper<>();
         if ("seller".equals(view)) {
-            qw.eq(OrderInfo::getSellerId, userId);
+            qw.eq(OrderInfo::getSellerId, userId)
+                    .eq(OrderInfo::getSellerDeleted, false);
         } else {
-            qw.eq(OrderInfo::getBuyerId, userId);
+            qw.eq(OrderInfo::getBuyerId, userId)
+                    .eq(OrderInfo::getBuyerDeleted, false);
         }
         qw.eq(StringUtils.hasText(status), OrderInfo::getStatus, status)
                 .orderByDesc(OrderInfo::getCreateTime);
 
-        Page<OrderInfo> result = page(new Page<>(p, s), qw);
-        List<Map<String, Object>> list = new ArrayList<>();
-        for (OrderInfo o : result.getRecords()) {
+        return page(new Page<>(page, size), qw).convert(o -> {
             Map<String, Object> m = orderView(o);
             m.put("time", o.getCreateTime());
-            list.add(m);
-        }
-        return Result.success(list, result.getTotal());
+            return m;
+        });
     }
 
     @Override
-    public Result detail(String orderNo) {
-        OrderInfo order = byNo(orderNo);
-        if (order == null) {
-            return Result.fail("订单不存在");
-        }
-        Long userId = UserHolder.getUserId();
+    public Map<String, Object> detail(String orderNo) {
+        OrderInfo order = requireOrder(orderNo);
+        Long userId = UserHolder.requireUserId();
         String role = UserHolder.getRole();
         boolean party = order.getBuyerId().equals(userId) || order.getSellerId().equals(userId);
-        if (!party && !"ADMIN".equals(role) && !"CUSTOMER_SERVICE".equals(role)) {
-            return Result.fail("无权查看该订单");
+        if (!party && !Role.ADMIN.equals(role) && !Role.CUSTOMER_SERVICE.equals(role)) {
+            throw new BusinessException("无权查看该订单");
+        }
+
+        boolean buyerDeleted = Boolean.TRUE.equals(order.getBuyerDeleted())
+                && userId.equals(order.getBuyerId());
+        boolean sellerDeleted = Boolean.TRUE.equals(order.getSellerDeleted())
+                && userId.equals(order.getSellerId());
+        if (buyerDeleted || sellerDeleted) {
+            throw new BusinessException("该订单已删除");
         }
 
         Map<String, Object> data = orderView(order);
@@ -236,48 +231,299 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
         data.put("shipTime", order.getShipTime());
         data.put("finishTime", order.getFinishTime());
         data.put("cancelReason", order.getCancelReason());
-        data.put("items", items(order.getId()));
+        data.put("items", buildItemViews(order));
+
         List<Map<String, Object>> refunds = new ArrayList<>();
-        for (RefundRequest r : refundMapper.selectList(new LambdaQueryWrapper<RefundRequest>()
+        for (RefundRequest refund : refundMapper.selectList(new LambdaQueryWrapper<RefundRequest>()
                 .eq(RefundRequest::getOrderId, order.getId()))) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("refundId", r.getId());
-            m.put("reason", r.getReason());
-            m.put("stage", r.getStage());
-            m.put("sellerAgree", r.getSellerAgree());
-            m.put("handleResult", r.getHandleResult());
-            refunds.add(m);
+            refunds.add(buildRefundView(refund));
         }
         data.put("refunds", refunds);
-        return Result.success(data);
+        return data;
     }
 
     // ==================== 状态流转 ====================
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result pay(String orderNo, String mockResult, String requestId) {
-        OrderInfo order = byNo(orderNo);
-        if (order == null) {
-            return Result.fail("订单不存在");
-        }
+    public Map<String, Object> pay(String orderNo, String mockResult, String requestId) {
+        OrderInfo order = requireOrder(orderNo);
         if (!order.getBuyerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能支付自己的订单");
+            throw new BusinessException("只能支付自己的订单");
         }
-        if ("PAID".equals(order.getStatus()) || "SHIPPED".equals(order.getStatus())) {
-            Map<String, Object> data = new LinkedHashMap<>();
-            data.put("status", order.getStatus());
-            return Result.success(data);
+        if (OrderStatus.PAID.equals(order.getStatus()) || OrderStatus.SHIPPED.equals(order.getStatus())) {
+            return statusOf(order);
         }
-        if (!"UNPAID".equals(order.getStatus())) {
-            return Result.fail("订单当前状态不允许支付");
+        if (!OrderStatus.UNPAID.equals(order.getStatus())) {
+            throw new BusinessException("订单当前状态不允许支付");
         }
         if (StringUtils.hasText(requestId) && requestId.equals(order.getRequestId())) {
-            Map<String, Object> data = new LinkedHashMap<>();
-            data.put("status", order.getStatus());
-            return Result.success(data);
+            return statusOf(order);
         }
 
+        paymentMapper.insert(buildPayment(order, mockResult));
+        if ("FAIL".equals(mockResult)) {
+            throw new BusinessException("支付失败，订单未生成");
+        }
+
+        order.setStatus(OrderStatus.PAID);
+        order.setPayTime(LocalDateTime.now());
+        order.setRequestId(requestId);
+        updateById(order);
+        return statusOf(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> cancel(String orderNo, String reason) {
+        OrderInfo order = requireOrder(orderNo);
+        if (!order.getBuyerId().equals(UserHolder.requireUserId())) {
+            throw new BusinessException("只能取消自己的订单");
+        }
+        if (!OrderStatus.UNPAID.equals(order.getStatus())) {
+            throw new BusinessException("只有待付款订单可以取消");
+        }
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelReason(reason);
+        order.setCancelTime(LocalDateTime.now());
+        updateById(order);
+        releaseProducts(order);
+        return statusOf(order);
+    }
+
+    @Override
+    public Map<String, Object> ship(String orderNo) {
+        OrderInfo order = requireOrder(orderNo);
+        if (!order.getSellerId().equals(UserHolder.requireUserId())) {
+            throw new BusinessException("只能操作自己的订单");
+        }
+        if (!OrderStatus.PAID.equals(order.getStatus())) {
+            throw new BusinessException("只有已付款订单可以发货");
+        }
+        order.setStatus(OrderStatus.SHIPPED);
+        order.setShipTime(LocalDateTime.now());
+        updateById(order);
+        return statusOf(order);
+    }
+
+    @Override
+    public Map<String, Object> receive(String orderNo) {
+        OrderInfo order = requireOrder(orderNo);
+        if (!order.getBuyerId().equals(UserHolder.requireUserId())) {
+            throw new BusinessException("只能操作自己的订单");
+        }
+        if (!OrderStatus.SHIPPED.equals(order.getStatus())) {
+            throw new BusinessException("只有已发货订单可以确认收货");
+        }
+        order.setStatus(OrderStatus.FINISHED);
+        order.setFinishTime(LocalDateTime.now());
+        updateById(order);
+        return statusOf(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> refund(String orderNo, String reason) {
+        OrderInfo order = requireOrder(orderNo);
+        if (!order.getBuyerId().equals(UserHolder.requireUserId())) {
+            throw new BusinessException("只能对自己的订单申请退款");
+        }
+        if (!OrderStatus.PAID.equals(order.getStatus()) && !OrderStatus.SHIPPED.equals(order.getStatus())
+                && !OrderStatus.FINISHED.equals(order.getStatus())) {
+            throw new BusinessException("订单当前状态不允许申请退款");
+        }
+        if (!StringUtils.hasText(reason)) {
+            throw new BusinessException("请填写退款理由");
+        }
+
+        RefundRequest refund = new RefundRequest();
+        refund.setOrderId(order.getId());
+        refund.setBuyerId(order.getBuyerId());
+        refund.setReason(reason);
+        refund.setStage(RefundStage.SELLER);
+        refundMapper.insert(refund);
+
+        order.setStatus(OrderStatus.REFUNDING);
+        updateById(order);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("refundId", refund.getId());
+        data.put("status", order.getStatus());
+        return data;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> agreeRefund(Long refundId) {
+        RefundRequest refund = requireRefund(refundId);
+        OrderInfo order = requireOrder(refund.getOrderId());
+        if (!order.getSellerId().equals(UserHolder.requireUserId())) {
+            throw new BusinessException("只能处理自己订单的退款");
+        }
+        refund.setSellerAgree(true);
+        refund.setHandlerId(UserHolder.getUserId());
+        refund.setHandleResult("卖家同意退款");
+        refund.setHandleTime(LocalDateTime.now());
+        refundMapper.updateById(refund);
+
+        order.setStatus(OrderStatus.REFUNDED);
+        updateById(order);
+        releaseProducts(order);
+        return statusOf(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> rejectRefund(Long refundId) {
+        RefundRequest refund = requireRefund(refundId);
+        OrderInfo order = requireOrder(refund.getOrderId());
+        if (!order.getSellerId().equals(UserHolder.requireUserId())) {
+            throw new BusinessException("只能处理自己订单的退款");
+        }
+        refund.setSellerAgree(false);
+        refund.setStage(RefundStage.SERVICE);
+        refund.setHandleTime(LocalDateTime.now());
+        refundMapper.updateById(refund);
+
+        Ticket ticket = buildRefundTicket(order, refund);
+        ticketMapper.insert(ticket);
+
+        refund.setTicketId(ticket.getId());
+        refundMapper.updateById(refund);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("ticketId", ticket.getId());
+        return data;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> judgeRefund(Long refundId, Boolean agree, String remark) {
+        RefundRequest refund = requireRefund(refundId);
+        OrderInfo order = requireOrder(refund.getOrderId());
+        boolean pass = Boolean.TRUE.equals(agree);
+        refund.setHandlerId(UserHolder.requireUserId());
+        refund.setHandleResult(remark);
+        refund.setHandleTime(LocalDateTime.now());
+        refund.setStage(RefundStage.ADMIN);
+        refundMapper.updateById(refund);
+
+        order.setStatus(pass ? OrderStatus.REFUNDED : OrderStatus.PAID);
+        updateById(order);
+        if (pass) {
+            releaseProducts(order);
+        }
+        return statusOf(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void removeOrder(String orderNo) {
+        Long userId = UserHolder.requireUserId();
+        List<OrderInfo> orders = list(new LambdaQueryWrapper<OrderInfo>()
+                .eq(OrderInfo::getOrderNo, orderNo));
+        for (OrderInfo order : orders) {
+            if (userId.equals(order.getBuyerId())) {
+                order.setBuyerDeleted(true);
+            } else {
+                order.setSellerDeleted(true);
+            }
+            updateById(order);
+        }
+    }
+
+    // ==================== 私有方法 ====================
+
+    private OrderInfo requireOrder(String orderNo) {
+        OrderInfo order = byNo(orderNo);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+        return order;
+    }
+
+    private OrderInfo requireOrder(Long id) {
+        OrderInfo order = getById(id);
+        if (order == null) {
+            throw new BusinessException("订单不存在");
+        }
+        return order;
+    }
+
+    private RefundRequest requireRefund(Long refundId) {
+        RefundRequest refund = refundMapper.selectById(refundId);
+        if (refund == null) {
+            throw new BusinessException("退款申请不存在");
+        }
+        return refund;
+    }
+
+    /** 按订单号查订单，不存在返回 null。 */
+    private OrderInfo byNo(String orderNo) {
+        return lambdaQuery().eq(OrderInfo::getOrderNo, orderNo).one();
+    }
+
+    private Map<String, Object> statusOf(OrderInfo order) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("status", order.getStatus());
+        return data;
+    }
+
+    /** 订单摘要视图（列表与创建订单返回使用）。 */
+    private Map<String, Object> orderView(OrderInfo o) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("orderNo", o.getOrderNo());
+        m.put("status", o.getStatus());
+        m.put("totalAmount", o.getTotalAmount());
+        m.put("cover", o.getCoverUrl());
+        m.put("title", o.getTitleSnapshot());
+        m.put("createTime", o.getCreateTime());
+        return m;
+    }
+
+    /** 一单一商品，由订单主表快照拼出单元素列表。 */
+    private List<Map<String, Object>> buildItemViews(OrderInfo o) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("productId", o.getProductId());
+        m.put("title", o.getTitleSnapshot());
+        m.put("cover", o.getCoverUrl());
+        m.put("price", o.getTotalAmount());
+        m.put("quantity", 1);
+        List<Map<String, Object>> list = new ArrayList<>();
+        list.add(m);
+        return list;
+    }
+
+    private Map<String, Object> buildRefundView(RefundRequest refund) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("refundId", refund.getId());
+        m.put("reason", refund.getReason());
+        m.put("stage", refund.getStage());
+        m.put("sellerAgree", refund.getSellerAgree());
+        m.put("handleResult", refund.getHandleResult());
+        return m;
+    }
+
+    private OrderInfo buildUnpaidOrder(Product product, Long buyerId,
+                                       String receiverName, String receiverPhone, String receiverAddress) {
+        OrderInfo order = new OrderInfo();
+        order.setOrderNo(nextOrderNo());
+        order.setBuyerId(buyerId);
+        order.setSellerId(product.getSellerId());
+        order.setProductId(product.getId());
+        order.setTitleSnapshot(product.getTitle());
+        order.setCoverUrl(firstImage(product.getId()));
+        order.setTotalAmount(product.getPrice());
+        order.setStatus(OrderStatus.UNPAID);
+        order.setReceiverName(receiverName);
+        order.setReceiverPhone(receiverPhone);
+        order.setReceiverAddress(receiverAddress);
+        order.setBuyerDeleted(false);
+        order.setSellerDeleted(false);
+        return order;
+    }
+
+    private Payment buildPayment(OrderInfo order, String mockResult) {
         Payment payment = new Payment();
         payment.setOrderId(order.getId());
         payment.setPayNo("P" + System.currentTimeMillis() + ThreadLocalRandom.current().nextInt(1000));
@@ -285,289 +531,30 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
         payment.setResult("FAIL".equals(mockResult) ? "FAIL" : "SUCCESS");
         payment.setFailReason("FAIL".equals(mockResult) ? "模拟支付失败" : null);
         payment.setPayTime(LocalDateTime.now());
-        paymentMapper.insert(payment);
-
-        if ("FAIL".equals(mockResult)) {
-            return Result.fail("支付失败，订单未生成");
-        }
-
-        order.setStatus("PAID");
-        order.setPayTime(LocalDateTime.now());
-        order.setRequestId(requestId);
-        updateById(order);
-
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("status", order.getStatus());
-        return Result.success(data);
+        return payment;
     }
 
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public Result cancel(String orderNo, String reason) {
-        OrderInfo order = byNo(orderNo);
-        if (order == null) {
-            return Result.fail("订单不存在");
-        }
-        if (!order.getBuyerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能取消自己的订单");
-        }
-        if (!"UNPAID".equals(order.getStatus())) {
-            return Result.fail("只有待付款订单可以取消");
-        }
-        order.setStatus("CANCELLED");
-        order.setCancelReason(reason);
-        order.setCancelTime(LocalDateTime.now());
-        updateById(order);
-        releaseProducts(order.getId());
-
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("status", order.getStatus());
-        return Result.success(data);
-    }
-
-    @Override
-    public Result ship(String orderNo) {
-        OrderInfo order = byNo(orderNo);
-        if (order == null) {
-            return Result.fail("订单不存在");
-        }
-        if (!order.getSellerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能操作自己的订单");
-        }
-        if (!"PAID".equals(order.getStatus())) {
-            return Result.fail("只有已付款订单可以发货");
-        }
-        order.setStatus("SHIPPED");
-        order.setShipTime(LocalDateTime.now());
-        updateById(order);
-        return Result.success(statusOf(order));
-    }
-
-    @Override
-    public Result receive(String orderNo) {
-        OrderInfo order = byNo(orderNo);
-        if (order == null) {
-            return Result.fail("订单不存在");
-        }
-        if (!order.getBuyerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能操作自己的订单");
-        }
-        if (!"SHIPPED".equals(order.getStatus())) {
-            return Result.fail("只有已发货订单可以确认收货");
-        }
-        order.setStatus("FINISHED");
-        order.setFinishTime(LocalDateTime.now());
-        updateById(order);
-        return Result.success(statusOf(order));
-    }
-
-    @Override
-    public Result refund(String orderNo, String reason) {
-        OrderInfo order = byNo(orderNo);
-        if (order == null) {
-            return Result.fail("订单不存在");
-        }
-        if (!order.getBuyerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能对自己的订单申请退款");
-        }
-        if (!"PAID".equals(order.getStatus()) && !"SHIPPED".equals(order.getStatus())
-                && !"FINISHED".equals(order.getStatus())) {
-            return Result.fail("订单当前状态不允许申请退款");
-        }
-        if (!StringUtils.hasText(reason)) {
-            return Result.fail("请填写退款理由");
-        }
-
-        RefundRequest r = new RefundRequest();
-        r.setOrderId(order.getId());
-        r.setBuyerId(order.getBuyerId());
-        r.setReason(reason);
-        r.setStage("SELLER");
-        refundMapper.insert(r);
-
-        order.setStatus("REFUNDING");
-        updateById(order);
-
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("refundId", r.getId());
-        data.put("status", order.getStatus());
-        return Result.success(data);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public Result agreeRefund(Long refundId) {
-        RefundRequest r = refundMapper.selectById(refundId);
-        if (r == null) {
-            return Result.fail("退款申请不存在");
-        }
-        OrderInfo order = getById(r.getOrderId());
-        if (order == null) {
-            return Result.fail("订单不存在");
-        }
-        if (!order.getSellerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能处理自己订单的退款");
-        }
-        r.setSellerAgree(true);
-        r.setHandlerId(UserHolder.getUserId());
-        r.setHandleResult("卖家同意退款");
-        r.setHandleTime(LocalDateTime.now());
-        refundMapper.updateById(r);
-
-        order.setStatus("REFUNDED");
-        updateById(order);
-        releaseProducts(order.getId());
-        return Result.success(statusOf(order));
-    }
-
-    @Override
-    public Result rejectRefund(Long refundId) {
-        RefundRequest r = refundMapper.selectById(refundId);
-        if (r == null) {
-            return Result.fail("退款申请不存在");
-        }
-        OrderInfo order = getById(r.getOrderId());
-        if (order == null) {
-            return Result.fail("订单不存在");
-        }
-        if (!order.getSellerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能处理自己订单的退款");
-        }
-        r.setSellerAgree(false);
-        r.setStage("SERVICE");
-        r.setHandleTime(LocalDateTime.now());
-        refundMapper.updateById(r);
-
+    private Ticket buildRefundTicket(OrderInfo order, RefundRequest refund) {
         Ticket ticket = new Ticket();
-        ticket.setUserId(r.getBuyerId());
+        ticket.setUserId(refund.getBuyerId());
         ticket.setSource("REFUND");
         ticket.setOrderNo(order.getOrderNo());
         ticket.setTitle("退款争议：" + order.getOrderNo());
-        ticket.setStatus("PENDING");
+        ticket.setStatus(TicketStatus.PENDING);
         ticket.setForwardToAdmin(false);
-        ticketMapper.insert(ticket);
-
-        r.setTicketId(ticket.getId());
-        refundMapper.updateById(r);
-
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("ticketId", ticket.getId());
-        return Result.success(data);
+        return ticket;
     }
 
-    @Override
-    public Result judgeRefund(Long refundId, Boolean agree, String remark) {
-        RefundRequest r = refundMapper.selectById(refundId);
-        if (r == null) {
-            return Result.fail("退款申请不存在");
-        }
-        OrderInfo order = getById(r.getOrderId());
-        if (order == null) {
-            return Result.fail("订单不存在");
-        }
-        boolean pass = Boolean.TRUE.equals(agree);
-        r.setHandlerId(UserHolder.requireUserId());
-        r.setHandleResult(remark);
-        r.setHandleTime(LocalDateTime.now());
-        r.setStage("ADMIN");
-        refundMapper.updateById(r);
-
-        order.setStatus(pass ? "REFUNDED" : "PAID");
-        updateById(order);
-        if (pass) {
-            releaseProducts(order.getId());
-        }
-        return Result.success(statusOf(order));
-    }
-
-    // ==================== 私有方法 ====================
-
-    /**
-     * 按订单号查询订单。
-     *
-     * @param orderNo 订单号
-     * @return 订单实体，不存在返回 null
-     */
-    private OrderInfo byNo(String orderNo) {
-        return lambdaQuery().eq(OrderInfo::getOrderNo, orderNo).one();
-    }
-
-    /**
-     * 把订单状态封装为 {status} 结构。
-     *
-     * @param order 订单实体
-     * @return 含 status 的数据
-     */
-    private Map<String, Object> statusOf(OrderInfo order) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("status", order.getStatus());
-        return data;
-    }
-
-    /**
-     * 构造订单摘要视图（列表与创建订单返回使用）。
-     *
-     * @param o 订单实体
-     * @return 含 orderNo/status/totalAmount/cover/title/createTime 的数据
-     */
-    private Map<String, Object> orderView(OrderInfo o) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("orderNo", o.getOrderNo());
-        m.put("status", o.getStatus());
-        m.put("totalAmount", o.getTotalAmount());
-        m.put("cover", items(o.getId()).isEmpty() ? null
-                : items(o.getId()).get(0).get("cover"));
-        m.put("title", items(o.getId()).isEmpty() ? null
-                : items(o.getId()).get(0).get("title"));
-        m.put("createTime", o.getCreateTime());
-        return m;
-    }
-
-    /**
-     * 查询订单项并转换为视图列表。
-     *
-     * @param orderId 订单 id
-     * @return 订单项视图列表（productId/title/cover/price/quantity）
-     */
-    private List<Map<String, Object>> items(Long orderId) {
-        List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
-                .eq(OrderItem::getOrderId, orderId));
-        List<Map<String, Object>> list = new ArrayList<>();
-        for (OrderItem it : items) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("productId", it.getProductId());
-            m.put("title", it.getTitleSnapshot());
-            m.put("cover", it.getCoverUrl());
-            m.put("price", it.getPrice());
-            m.put("quantity", it.getQuantity());
-            list.add(m);
-        }
-        return list;
-    }
-
-    /**
-     * 释放订单涉及的商品：由售罄恢复为已发布。
-     *
-     * @param orderId 订单 id
-     */
-    private void releaseProducts(Long orderId) {
-        List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
-                .eq(OrderItem::getOrderId, orderId));
-        for (OrderItem it : items) {
-            Product p = productMapper.selectById(it.getProductId());
-            if (p != null && "SOLD_OUT".equals(p.getStatus())) {
-                p.setStatus("PUBLISHED");
-                productMapper.updateById(p);
-            }
+    /** 释放订单商品：由售罄恢复为已发布。 */
+    private void releaseProducts(OrderInfo order) {
+        Product product = productMapper.selectById(order.getProductId());
+        if (product != null && ProductStatus.SOLD_OUT.equals(product.getStatus())) {
+            product.setStatus(ProductStatus.PUBLISHED);
+            productMapper.updateById(product);
         }
     }
 
-    /**
-     * 取商品第一张图片（封面）。
-     *
-     * @param productId 商品 id
-     * @return 封面 URL；无图片时返回 null
-     */
+    /** 取商品第一张图片（封面）。 */
     private String firstImage(Long productId) {
         List<ProductImage> images = imageMapper.selectList(new LambdaQueryWrapper<ProductImage>()
                 .eq(ProductImage::getProductId, productId)
@@ -575,11 +562,7 @@ public class OrderService extends ServiceImpl<OrderInfoMapper, OrderInfo> implem
         return images.isEmpty() ? null : images.get(0).getUrl();
     }
 
-    /**
-     * 生成订单号：O + 时间戳 + 4 位随机数。
-     *
-     * @return 新订单号
-     */
+    /** 生成订单号：O + 时间戳 + 4 位随机数。 */
     private String nextOrderNo() {
         return "O" + LocalDateTime.now().format(NO_FMT)
                 + String.format("%04d", ThreadLocalRandom.current().nextInt(10000));

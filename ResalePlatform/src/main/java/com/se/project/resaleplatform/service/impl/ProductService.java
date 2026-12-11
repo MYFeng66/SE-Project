@@ -1,18 +1,37 @@
 package com.se.project.resaleplatform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.se.project.resaleplatform.dto.form.ProductForm;
 import com.se.project.resaleplatform.dto.query.ProductQuery;
-import com.se.project.resaleplatform.dto.Result;
-import com.se.project.resaleplatform.entity.*;
-import com.se.project.resaleplatform.mapper.*;
+import com.se.project.resaleplatform.entity.AuditRecord;
+import com.se.project.resaleplatform.entity.Favorite;
+import com.se.project.resaleplatform.entity.OrderInfo;
+import com.se.project.resaleplatform.entity.Product;
+import com.se.project.resaleplatform.entity.ProductImage;
+import com.se.project.resaleplatform.entity.ProductStatusChange;
+import com.se.project.resaleplatform.entity.Reservation;
+import com.se.project.resaleplatform.entity.User;
+import com.se.project.resaleplatform.exception.BusinessException;
+import com.se.project.resaleplatform.mapper.AuditRecordMapper;
+import com.se.project.resaleplatform.mapper.FavoriteMapper;
+import com.se.project.resaleplatform.mapper.OrderInfoMapper;
+import com.se.project.resaleplatform.mapper.ProductImageMapper;
+import com.se.project.resaleplatform.mapper.ProductMapper;
+import com.se.project.resaleplatform.mapper.ProductStatusChangeMapper;
+import com.se.project.resaleplatform.mapper.ReservationMapper;
+import com.se.project.resaleplatform.mapper.UserMapper;
 import com.se.project.resaleplatform.service.IProductService;
+import com.se.project.resaleplatform.utils.OrderStatus;
+import com.se.project.resaleplatform.utils.PageConstants;
+import com.se.project.resaleplatform.utils.ProductStatus;
+import com.se.project.resaleplatform.utils.ReservationStatus;
+import com.se.project.resaleplatform.utils.Role;
 import com.se.project.resaleplatform.utils.UserHolder;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -22,6 +41,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 商品实现。
+ */
 @Service
 public class ProductService extends ServiceImpl<ProductMapper, Product> implements IProductService {
 
@@ -30,41 +52,41 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
     private final AuditRecordMapper auditMapper;
     private final ReservationMapper reservationMapper;
     private final OrderInfoMapper orderMapper;
-    private final OrderItemMapper orderItemMapper;
     private final UserMapper userMapper;
     private final FavoriteMapper favoriteMapper;
 
-    private final StringRedisTemplate stringRedisTemplate;
-
-    public ProductService(ProductImageMapper imageMapper, ProductStatusChangeMapper changeMapper,
-                          AuditRecordMapper auditMapper, ReservationMapper reservationMapper,
-                          OrderInfoMapper orderMapper, OrderItemMapper orderItemMapper,
-                          UserMapper userMapper, FavoriteMapper favoriteMapper, StringRedisTemplate stringRedisTemplate) {
+    public ProductService(ProductImageMapper imageMapper,
+                          ProductStatusChangeMapper changeMapper,
+                          AuditRecordMapper auditMapper,
+                          ReservationMapper reservationMapper,
+                          OrderInfoMapper orderMapper,
+                          UserMapper userMapper,
+                          FavoriteMapper favoriteMapper) {
         this.imageMapper = imageMapper;
         this.changeMapper = changeMapper;
         this.auditMapper = auditMapper;
         this.reservationMapper = reservationMapper;
         this.orderMapper = orderMapper;
-        this.orderItemMapper = orderItemMapper;
         this.userMapper = userMapper;
         this.favoriteMapper = favoriteMapper;
-        this.stringRedisTemplate = stringRedisTemplate;
     }
 
     // ==================== 查询 ====================
 
     @Override
-    public Result list(ProductQuery query) {
+    public IPage<Map<String, Object>> pageProducts(ProductQuery query) {
         String keyword = query.getKeyword();
         String category = query.getCategory();
         BigDecimal minPrice = query.getMinPrice();
         BigDecimal maxPrice = query.getMaxPrice();
         String sort = query.getSort();
-        int p = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
-        int s = query.getSize() == null || query.getSize() < 1 ? 20 : Math.min(query.getSize(), 50);
+        int page = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
+        int size = query.getSize() == null || query.getSize() < 1
+                ? PageConstants.DEFAULT_PAGE_SIZE
+                : Math.min(query.getSize(), PageConstants.MAX_PAGE_SIZE);
 
         LambdaQueryWrapper<Product> qw = new LambdaQueryWrapper<Product>()
-                .eq(Product::getStatus, "PUBLISHED")
+                .eq(Product::getStatus, ProductStatus.PUBLISHED)
                 .eq(Product::getDeleted, false)
                 .like(StringUtils.hasText(keyword), Product::getTitle, keyword)
                 .eq(StringUtils.hasText(category), Product::getCategory, category)
@@ -81,39 +103,33 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
             qw.orderByDesc(Product::getCreateTime);
         }
 
-        Page<Product> result = page(new Page<>(p, s), qw);
-        List<Map<String, Object>> list = new ArrayList<>();
-        for (Product it : result.getRecords()) {
-            list.add(card(it));
-        }
-        return Result.success(list, result.getTotal());
+        return page(new Page<>(page, size), qw).convert(this::buildProductCard);
     }
 
     @Override
-    public Result detail(Long id) {
+    public Map<String, Object> getProductDetail(Long id) {
         Product product = getById(id);
         if (product == null || Boolean.TRUE.equals(product.getDeleted())) {
-            return Result.fail("商品不存在或已下架");
+            throw new BusinessException("商品不存在或已下架");
         }
         product.setViewCount(product.getViewCount() == null ? 1 : product.getViewCount() + 1);
         updateById(product);
 
         User seller = userMapper.selectById(product.getSellerId());
         if (seller == null) {
-            return Result.fail("卖家不存在");
+            throw new BusinessException("卖家不存在");
         }
         product.setSellerNickname(seller.getNickname());
         product.setSellerAvatarUrl(seller.getAvatarUrl());
-
         product.setCover(firstImage(id));
         product.setImages(imageUrls(id));
-        product.setCanBeReserved("PUBLISHED".equals(product.getStatus()));
+        product.setCanBeReserved(ProductStatus.PUBLISHED.equals(product.getStatus()));
 
-        return Result.success(product);
+        return buildProductView(product);
     }
 
     @Override
-    public Result myProducts(String status) {
+    public List<Map<String, Object>> listMyProducts(String status) {
         Long userId = UserHolder.requireUserId();
         List<Product> products = lambdaQuery()
                 .eq(Product::getSellerId, userId)
@@ -122,98 +138,85 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
                 .orderByDesc(Product::getUpdateTime)
                 .list();
         List<Map<String, Object>> list = new ArrayList<>();
-        for (Product it : products) {
-            Map<String, Object> m = card(it);
-            m.put("status", it.getStatus());
-            m.put("rejectReason", it.getRejectReason());
+        for (Product product : products) {
+            Map<String, Object> m = buildProductCard(product);
+            m.put("status", product.getStatus());
+            m.put("rejectReason", product.getRejectReason());
             list.add(m);
         }
-        return Result.success(list);
+        return list;
     }
 
     @Override
-    public Result myFavoriteProducts() {
+    public List<Map<String, Object>> listFavoriteProducts() {
         Long userId = UserHolder.requireUserId();
-        List<Favorite> favorites = favoriteMapper
-                .selectList(new LambdaQueryWrapper<Favorite>()
-                .eq(Favorite::getUserId, userId)
-                .orderByDesc(Favorite::getUpdateTime));
-        List<Map<String, Object>> list = new ArrayList<>();
-        for (Favorite f : favorites) {
-            Product p = getById(f.getProductId());
-            if (p == null || Boolean.TRUE.equals(p.getDeleted())) {
-                continue;
-            }
-            list.add(card(p));
-        }
-        return Result.success(list);
-    }
-
-    @Override
-    public Result updateFavorite(Long productId) {
-        //todo: redis
-        Long userId = UserHolder.requireUserId();
-        //1. 先查询数据库有没有点过赞
         List<Favorite> favorites = favoriteMapper.selectList(new LambdaQueryWrapper<Favorite>()
                 .eq(Favorite::getUserId, userId)
-                .eq(Favorite::getProductId, productId));
-        Favorite favorite = new Favorite();
-        favorite.setProductId(productId);
-        favorite.setUserId(userId);
+                .orderByDesc(Favorite::getUpdateTime));
 
-        if (favorites.isEmpty()){
-            favoriteMapper.insert(favorite);
+        List<Long> productIds = new ArrayList<>();
+        for (Favorite favorite : favorites) {
+            productIds.add(favorite.getProductId());
+        }
+        Map<Long, Product> productById = new LinkedHashMap<>();
+        if (!productIds.isEmpty()) {
+            for (Product product : listByIds(productIds)) {
+                productById.put(product.getId(), product);
+            }
+        }
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Favorite favorite : favorites) {
+            Product product = productById.get(favorite.getProductId());
+            if (product == null) {
+                continue;
+            }
+            list.add(buildProductCard(product));
+        }
+        return list;
+    }
+
+    @Override
+    public void toggleFavorite(Long productId) {
+        Long userId = UserHolder.requireUserId();
+        Favorite favorite = byUserAndProduct(userId, productId);
+        if (favorite == null) {
+            Favorite newFavorite = new Favorite();
+            newFavorite.setProductId(productId);
+            newFavorite.setUserId(userId);
+            favoriteMapper.insert(newFavorite);
         } else {
             favoriteMapper.delete(new LambdaQueryWrapper<Favorite>()
                     .eq(Favorite::getUserId, userId)
                     .eq(Favorite::getProductId, productId));
         }
-        return Result.success();
     }
 
     // ==================== 卖家：增删改 ====================
 
     @Override
-    public Result create(ProductForm form) {
-        Result check = validate(form);
-        if (check != null) {
-            return check;
-        }
-        Long userId = UserHolder.requireUserId();
-
-        Product product = new Product();
-        product.setSellerId(userId);
-        product.setTitle(form.getTitle());
-        product.setDescription(form.getDescription());
-        product.setPrice(form.getPrice());
-        product.setCategory(form.getCategory());
-        product.setStatus("DRAFT");
-        product.setViewCount(0);
-        product.setDeleted(false);
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> createProduct(ProductForm form) {
+        validateForm(form);
+        Product product = buildDraftProduct(form, UserHolder.requireUserId());
         save(product);
-
         saveImages(product.getId(), form.getImages());
-        change(product.getId(), null, "DRAFT", "创建商品");
+        recordChange(product.getId(), null, ProductStatus.DRAFT, "创建商品");
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("productId", product.getId());
         data.put("status", product.getStatus());
-        return Result.success(data);
+        return data;
     }
 
     @Override
-    public Result update(Long id, ProductForm form) {
-        Result check = validate(form);
-        if (check != null) {
-            return check;
-        }
-        Product product = getById(id);
-        if (product == null || Boolean.TRUE.equals(product.getDeleted())) {
-            return Result.fail("商品不存在");
-        }
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> updateProduct(Long id, ProductForm form) {
+        validateForm(form);
+        Product product = requireProduct(id);
         Long userId = UserHolder.requireUserId();
-        if (!"ADMIN".equals(UserHolder.getRole()) && !product.getSellerId().equals(userId)) {
-            return Result.fail("只能操作自己发布的内容");
+        if (!Role.ADMIN.equals(UserHolder.getRole()) && !product.getSellerId().equals(userId)) {
+            throw new BusinessException("只能操作自己发布的内容");
         }
 
         String before = product.getStatus();
@@ -222,10 +225,10 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         product.setPrice(form.getPrice());
         product.setCategory(form.getCategory());
         // 已发布商品改内容后回到待审核（REQ-009）
-        if ("PUBLISHED".equals(before)) {
-            product.setStatus("PENDING");
+        if (ProductStatus.PUBLISHED.equals(before)) {
+            product.setStatus(ProductStatus.PENDING);
             product.setSubmitTime(LocalDateTime.now());
-            change(id, before, "PENDING", "修改后重新审核");
+            recordChange(id, before, ProductStatus.PENDING, "修改后重新审核");
         }
         updateById(product);
 
@@ -234,246 +237,264 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("status", product.getStatus());
-        return Result.success(data);
+        return data;
     }
 
     @Override
-    public Result delete(Long id) {
-        Product product = getById(id);
-        if (product == null) {
-            return Result.fail("商品不存在");
-        }
-        Long userId = UserHolder.requireUserId();
-        boolean admin = "ADMIN".equals(UserHolder.getRole());
-        if (!admin && !product.getSellerId().equals(userId)) {
-            return Result.fail("只能操作自己发布的内容");
+    @Transactional(rollbackFor = Exception.class)
+    public void removeProduct(Long id) {
+        Product product = requireProduct(id);
+        boolean admin = Role.ADMIN.equals(UserHolder.getRole());
+        if (!admin && !product.getSellerId().equals(UserHolder.getUserId())) {
+            throw new BusinessException("只能操作自己发布的内容");
         }
         product.setDeleted(true);
-        product.setStatus("DELETED");
+        product.setStatus(ProductStatus.DELETED);
         updateById(product);
-        change(id, null, "DELETED", admin ? "管理员删除" : "卖家删除");
-        return Result.success();
+        recordChange(id, null, ProductStatus.DELETED, admin ? "管理员删除" : "卖家删除");
     }
 
     // ==================== 卖家：状态流转 ====================
 
     @Override
-    public Result submit(Long id) {
-        Product product = getById(id);
-        if (product == null) {
-            return Result.fail("商品不存在");
-        }
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> submit(Long id) {
+        Product product = requireProduct(id);
         if (!product.getSellerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能操作自己发布的内容");
+            throw new BusinessException("只能操作自己发布的内容");
         }
-        if (!"DRAFT".equals(product.getStatus())) {
-            return Result.fail("只有草稿可以提交审核");
+        if (!ProductStatus.DRAFT.equals(product.getStatus())) {
+            throw new BusinessException("只有草稿可以提交审核");
         }
-        product.setStatus("PENDING");
+        product.setStatus(ProductStatus.PENDING);
         product.setSubmitTime(LocalDateTime.now());
         product.setRejectReason(null);
         updateById(product);
-        change(id, "DRAFT", "PENDING", "提交审核");
-        return Result.success(status(id));
+        recordChange(id, ProductStatus.DRAFT, ProductStatus.PENDING, "提交审核");
+        return statusOf(id);
     }
 
     @Override
-    public Result soldOut(Long id) {
-        Product product = getById(id);
-        if (product == null) {
-            return Result.fail("商品不存在");
-        }
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> soldOut(Long id) {
+        Product product = requireProduct(id);
         if (!product.getSellerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能操作自己发布的内容");
+            throw new BusinessException("只能操作自己发布的内容");
         }
-        if (!"PUBLISHED".equals(product.getStatus())) {
-            return Result.fail("只有已发布的商品可以标记售罄");
+        if (!ProductStatus.PUBLISHED.equals(product.getStatus())) {
+            throw new BusinessException("只有已发布的商品可以标记售罄");
         }
-        product.setStatus("SOLD_OUT");
+        product.setStatus(ProductStatus.SOLD_OUT);
         updateById(product);
-        change(id, "PUBLISHED", "SOLD_OUT", "卖家标记售罄");
+        recordChange(id, ProductStatus.PUBLISHED, ProductStatus.SOLD_OUT, "卖家标记售罄");
         closeReservations(id, "卖家标记售罄");
-        return Result.success(status(id));
+        return statusOf(id);
     }
 
     @Override
-    public Result offline(Long id) {
-        Product product = getById(id);
-        if (product == null) {
-            return Result.fail("商品不存在");
-        }
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> offline(Long id) {
+        Product product = requireProduct(id);
         String role = UserHolder.requireRole();
-        if (!"ADMIN".equals(role) && !product.getSellerId().equals(UserHolder.getUserId())) {
-            return Result.fail("只能操作自己发布的内容");
+        if (!Role.ADMIN.equals(role) && !product.getSellerId().equals(UserHolder.getUserId())) {
+            throw new BusinessException("只能操作自己发布的内容");
         }
         String before = product.getStatus();
-        product.setStatus("OFFLINE");
+        product.setStatus(ProductStatus.OFFLINE);
         updateById(product);
-        change(id, before, "OFFLINE", "下架");
+        recordChange(id, before, ProductStatus.OFFLINE, "下架");
 
-        int closedReservations = closeReservations(id, "商品已下架");
+        int cancelledReservations = closeReservations(id, "商品已下架");
         int cancelledOrders = cancelUnpaidOrders(id);
-        Map<String, Object> data = status(id);
-        data.put("cancelledReservations", closedReservations);
+        Map<String, Object> data = statusOf(id);
+        data.put("cancelledReservations", cancelledReservations);
         data.put("cancelledOrders", cancelledOrders);
-        return Result.success(data);
+        return data;
     }
 
     @Override
-    public Result reOnline(Long id) {
-        Product product = getById(id);
-        if (product == null) {
-            return Result.fail("商品不存在");
-        }
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> reOnline(Long id) {
+        Product product = requireProduct(id);
         if (!product.getSellerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能操作自己发布的内容");
+            throw new BusinessException("只能操作自己发布的内容");
         }
-        if (!"OFFLINE".equals(product.getStatus()) && !"SOLD_OUT".equals(product.getStatus())) {
-            return Result.fail("只有已下架或已售罄的商品可以重新上架");
+        if (!ProductStatus.OFFLINE.equals(product.getStatus())
+                && !ProductStatus.SOLD_OUT.equals(product.getStatus())) {
+            throw new BusinessException("只有已下架或已售罄的商品可以重新上架");
         }
         String before = product.getStatus();
-        product.setStatus("PENDING");
+        product.setStatus(ProductStatus.PENDING);
         product.setSubmitTime(LocalDateTime.now());
         updateById(product);
-        change(id, before, "PENDING", "重新上架待审核");
-        return Result.success(status(id));
+        recordChange(id, before, ProductStatus.PENDING, "重新上架待审核");
+        return statusOf(id);
     }
 
     // ==================== 管理员：审核 ====================
 
     @Override
-    public Result adminList(String status) {
+    public List<Map<String, Object>> listProductsForAudit(String status) {
         List<Product> products = lambdaQuery()
                 .eq(StringUtils.hasText(status), Product::getStatus, status)
                 .eq(Product::getDeleted, false)
                 .orderByAsc(Product::getSubmitTime)
                 .list();
         List<Map<String, Object>> list = new ArrayList<>();
-        for (Product it : products) {
-            Map<String, Object> m = card(it);
-            m.put("status", it.getStatus());
-            m.put("submitTime", it.getSubmitTime());
-            m.put("images", imageUrls(it.getId()));
+        for (Product product : products) {
+            Map<String, Object> m = buildProductCard(product);
+            m.put("status", product.getStatus());
+            m.put("submitTime", product.getSubmitTime());
+            m.put("images", imageUrls(product.getId()));
             list.add(m);
         }
-        return Result.success(list);
+        return list;
     }
 
     @Override
-    public Result approve(Long id) {
-        Product product = getById(id);
-        if (product == null) {
-            return Result.fail("商品不存在");
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> approve(Long id) {
+        Product product = requireProduct(id);
+        if (!ProductStatus.PENDING.equals(product.getStatus())) {
+            throw new BusinessException("只有待审核的商品可以审核通过");
         }
-        if (!"PENDING".equals(product.getStatus())) {
-            return Result.fail("只有待审核的商品可以审核通过");
-        }
-        product.setStatus("PUBLISHED");
+        product.setStatus(ProductStatus.PUBLISHED);
         product.setPublishTime(LocalDateTime.now());
         product.setRejectReason(null);
         updateById(product);
-        change(id, "PENDING", "PUBLISHED", "审核通过");
-        record(id, "APPROVED", null);
-        return Result.success(status(id));
+        recordChange(id, ProductStatus.PENDING, ProductStatus.PUBLISHED, "审核通过");
+        recordAudit(id, "APPROVED", null);
+        return statusOf(id);
     }
 
     @Override
-    public Result reject(Long id, String reason) {
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> reject(Long id, String reason) {
         if (!StringUtils.hasText(reason)) {
-            return Result.fail("驳回必须填写原因");
+            throw new BusinessException("驳回必须填写原因");
         }
-        Product product = getById(id);
-        if (product == null) {
-            return Result.fail("商品不存在");
+        Product product = requireProduct(id);
+        if (!ProductStatus.PENDING.equals(product.getStatus())) {
+            throw new BusinessException("只有待审核的商品可以驳回");
         }
-        if (!"PENDING".equals(product.getStatus())) {
-            return Result.fail("只有待审核的商品可以驳回");
-        }
-        product.setStatus("DRAFT");
+        product.setStatus(ProductStatus.DRAFT);
         product.setRejectReason(reason);
         updateById(product);
-        change(id, "PENDING", "DRAFT", "驳回：" + reason);
-        record(id, "REJECTED", reason);
-        return Result.success(status(id));
+        recordChange(id, ProductStatus.PENDING, ProductStatus.DRAFT, "驳回：" + reason);
+        recordAudit(id, "REJECTED", reason);
+        return statusOf(id);
     }
 
     @Override
-    public Result sellerProducts(Long sellerId) {
+    public List<Map<String, Object>> listSellerProducts(Long sellerId) {
         List<Product> products = lambdaQuery()
                 .eq(Product::getSellerId, sellerId)
                 .eq(Product::getDeleted, false)
-                .eq(Product::getStatus, "PUBLISHED")
+                .eq(Product::getStatus, ProductStatus.PUBLISHED)
                 .orderByDesc(Product::getCreateTime)
                 .list();
-        products.forEach(product -> {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Product product : products) {
             product.setCover(firstImage(product.getId()));
             product.setImages(imageUrls(product.getId()));
-        });
-        return Result.success(products);
+            list.add(buildProductView(product));
+        }
+        return list;
     }
-
 
     // ==================== 私有方法 ====================
 
-    /**
-     * 校验商品表单：标题、价格、分类必填，图片最多 9 张。
-     *
-     * @param form 商品表单
-     * @return 校验失败返回 fail 响应，通过返回 null
-     */
-    private Result validate(ProductForm form) {
+    /** 校验商品表单：标题、价格、分类必填，图片最多 9 张。 */
+    private void validateForm(ProductForm form) {
         if (form == null || !StringUtils.hasText(form.getTitle())) {
-            return Result.fail("商品标题不能为空");
+            throw new BusinessException("商品标题不能为空");
         }
         if (form.getPrice() == null || form.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
-            return Result.fail("价格必须大于 0");
+            throw new BusinessException("价格必须大于 0");
         }
         if (!StringUtils.hasText(form.getCategory())) {
-            return Result.fail("请选择商品分类");
+            throw new BusinessException("请选择商品分类");
         }
         if (form.getImages() != null && form.getImages().size() > 9) {
-            return Result.fail("商品图片最多 9 张");
+            throw new BusinessException("商品图片最多 9 张");
         }
-        return null;
     }
 
-    /**
-     * 构造商品卡片视图（列表页使用的精简字段，封面取第一张图）。
-     *
-     * @param p 商品实体
-     * @return 商品卡片数据
-     */
-    private Map<String, Object> card(Product p) {
+    private Product requireProduct(Long id) {
+        Product product = getById(id);
+        if (product == null) {
+            throw new BusinessException("商品不存在");
+        }
+        return product;
+    }
+
+    private Favorite byUserAndProduct(Long userId, Long productId) {
+        List<Favorite> favorites = favoriteMapper.selectList(new LambdaQueryWrapper<Favorite>()
+                .eq(Favorite::getUserId, userId)
+                .eq(Favorite::getProductId, productId));
+        return favorites.isEmpty() ? null : favorites.get(0);
+    }
+
+    /** 构造商品卡片视图（列表页使用的精简字段，封面取第一张图）。 */
+    private Map<String, Object> buildProductCard(Product product) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("productId", p.getId());
-        m.put("title", p.getTitle());
-        m.put("price", p.getPrice());
-        m.put("category", p.getCategory());
-        m.put("cover", firstImage(p.getId()));
-        m.put("viewCount", p.getViewCount());
-        m.put("createTime", p.getCreateTime());
+        m.put("productId", product.getId());
+        m.put("title", product.getTitle());
+        m.put("price", product.getPrice());
+        m.put("category", product.getCategory());
+        m.put("cover", firstImage(product.getId()));
+        m.put("viewCount", product.getViewCount());
+        m.put("createTime", product.getCreateTime());
         return m;
     }
 
-    /**
-     * 查询商品的最新状态，封装为 {status} 结构。
-     *
-     * @param id 商品 id
-     * @return 含 status 的数据（商品不存在时 status 为 null）
-     */
-    private Map<String, Object> status(Long id) {
+    /** 构造商品完整视图（详情页、卖家主页使用）。 */
+    private Map<String, Object> buildProductView(Product product) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", product.getId());
+        m.put("sellerId", product.getSellerId());
+        m.put("sellerNickname", product.getSellerNickname());
+        m.put("sellerAvatarUrl", product.getSellerAvatarUrl());
+        m.put("title", product.getTitle());
+        m.put("cover", product.getCover());
+        m.put("images", product.getImages());
+        m.put("canBeReserved", product.getCanBeReserved());
+        m.put("description", product.getDescription());
+        m.put("price", product.getPrice());
+        m.put("category", product.getCategory());
+        m.put("status", product.getStatus());
+        m.put("rejectReason", product.getRejectReason());
+        m.put("viewCount", product.getViewCount());
+        m.put("submitTime", product.getSubmitTime());
+        m.put("publishTime", product.getPublishTime());
+        m.put("deleted", product.getDeleted());
+        m.put("createTime", product.getCreateTime());
+        m.put("updateTime", product.getUpdateTime());
+        return m;
+    }
+
+    /** 查询商品的最新状态，封装为 {status} 结构。 */
+    private Map<String, Object> statusOf(Long id) {
         Product product = getById(id);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("status", product == null ? null : product.getStatus());
         return data;
     }
 
-    /**
-     * 查询商品的全部图片 URL，按排序号升序。
-     *
-     * @param productId 商品 id
-     * @return 图片 URL 列表
-     */
+    private Product buildDraftProduct(ProductForm form, Long sellerId) {
+        Product product = new Product();
+        product.setSellerId(sellerId);
+        product.setTitle(form.getTitle());
+        product.setDescription(form.getDescription());
+        product.setPrice(form.getPrice());
+        product.setCategory(form.getCategory());
+        product.setStatus(ProductStatus.DRAFT);
+        product.setViewCount(0);
+        product.setDeleted(false);
+        return product;
+    }
+
+    /** 查询商品的全部图片 URL，按排序号升序。 */
     private List<String> imageUrls(Long productId) {
         List<ProductImage> images = imageMapper.selectList(new LambdaQueryWrapper<ProductImage>()
                 .eq(ProductImage::getProductId, productId)
@@ -485,23 +506,13 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         return urls;
     }
 
-    /**
-     * 取商品第一张图片（封面）。
-     *
-     * @param productId 商品 id
-     * @return 封面 URL；无图片时返回 null
-     */
+    /** 取商品第一张图片（封面）。 */
     private String firstImage(Long productId) {
         List<String> urls = imageUrls(productId);
         return urls.isEmpty() ? null : urls.get(0);
     }
 
-    /**
-     * 保存商品图片，按传入顺序写入排序号，空 URL 会被跳过。
-     *
-     * @param productId 商品 id
-     * @param urls      图片 URL 列表，可为 null
-     */
+    /** 保存商品图片，按传入顺序写入排序号，空 URL 会被跳过。 */
     private void saveImages(Long productId, List<String> urls) {
         if (urls == null) {
             return;
@@ -519,33 +530,20 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         }
     }
 
-    /**
-     * 记录一条商品状态变更日志。
-     *
-     * @param productId 商品 id
-     * @param from      变更前状态，可为 null（如创建）
-     * @param to        变更后状态
-     * @param remark    变更备注
-     */
-    private void change(Long productId, String from, String to, String remark) {
+    /** 记录一条商品状态变更日志。 */
+    private void recordChange(Long productId, String fromStatus, String toStatus, String remark) {
         ProductStatusChange c = new ProductStatusChange();
         c.setProductId(productId);
-        c.setFromStatus(from);
-        c.setToStatus(to);
+        c.setFromStatus(fromStatus);
+        c.setToStatus(toStatus);
         c.setOperatorId(UserHolder.getUserId());
         c.setOperatorRole(UserHolder.getRole());
         c.setRemark(remark);
         changeMapper.insert(c);
     }
 
-    /**
-     * 记录一条管理员审核日志。
-     *
-     * @param productId 商品 id
-     * @param result    审核结果（APPROVED / REJECTED）
-     * @param reason    审核原因，可为 null
-     */
-    private void record(Long productId, String result, String reason) {
+    /** 记录一条管理员审核日志。 */
+    private void recordAudit(Long productId, String result, String reason) {
         AuditRecord r = new AuditRecord();
         r.setProductId(productId);
         r.setAdminId(UserHolder.requireUserId());
@@ -554,47 +552,31 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         auditMapper.insert(r);
     }
 
-    /**
-     * 关闭商品在途（等待中/已确认）的预约。
-     *
-     * @param productId 商品 id
-     * @param reason    关闭原因
-     * @return 关闭的预约数量
-     */
+    /** 关闭商品在途（等待中/已确认）的预约，返回关闭数量。 */
     private int closeReservations(Long productId, String reason) {
         List<Reservation> list = reservationMapper.selectList(new LambdaQueryWrapper<Reservation>()
                 .eq(Reservation::getProductId, productId)
-                .in(Reservation::getStatus, "WAITING", "CONFIRMED"));
-        for (Reservation r : list) {
-            r.setStatus("CLOSED");
-            r.setCloseReason(reason);
-            r.setActiveFlag(null);
-            reservationMapper.updateById(r);
+                .in(Reservation::getStatus, ReservationStatus.WAITING, ReservationStatus.CONFIRMED));
+        for (Reservation reservation : list) {
+            reservation.setStatus(ReservationStatus.CLOSED);
+            reservation.setCloseReason(reason);
+            reservation.setActiveFlag(null);
+            reservationMapper.updateById(reservation);
         }
         return list.size();
     }
 
-    /**
-     * 取消商品关联的待付款订单。
-     *
-     * @param productId 商品 id
-     * @return 取消的订单数量
-     */
+    /** 取消商品关联的待付款订单，返回取消数量。 */
     private int cancelUnpaidOrders(Long productId) {
-        List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
-                .eq(OrderItem::getProductId, productId));
-        int count = 0;
-        for (OrderItem item : items) {
-            OrderInfo order = orderMapper.selectById(item.getOrderId());
-            if (order == null || !"UNPAID".equals(order.getStatus())) {
-                continue;
-            }
-            order.setStatus("CANCELLED");
+        List<OrderInfo> orders = orderMapper.selectList(new LambdaQueryWrapper<OrderInfo>()
+                .eq(OrderInfo::getProductId, productId)
+                .eq(OrderInfo::getStatus, OrderStatus.UNPAID));
+        for (OrderInfo order : orders) {
+            order.setStatus(OrderStatus.CANCELLED);
             order.setCancelReason("商品已下架");
             order.setCancelTime(LocalDateTime.now());
             orderMapper.updateById(order);
-            count++;
         }
-        return count;
+        return orders.size();
     }
 }

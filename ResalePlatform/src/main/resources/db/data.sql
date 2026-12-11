@@ -17,7 +17,6 @@ TRUNCATE TABLE `audit_record`;
 TRUNCATE TABLE `product_status_change`;
 TRUNCATE TABLE `reservation`;
 TRUNCATE TABLE `order_info`;
-TRUNCATE TABLE `order_item`;
 TRUNCATE TABLE `cart_item`;
 TRUNCATE TABLE `payment`;
 TRUNCATE TABLE `refund_request`;
@@ -109,21 +108,14 @@ INSERT INTO `reservation` (`id`, `product_id`, `buyer_id`, `status`, `active_fla
 -- ---------------------------------------------------------------------
 -- 订单：待付款 / 已付款待发货 / 已发货 / 已完成
 -- ---------------------------------------------------------------------
-INSERT INTO `order_info` (`id`, `order_no`, `buyer_id`, `seller_id`, `total_amount`, `status`,
+INSERT INTO `order_info` (`id`, `order_no`, `buyer_id`, `seller_id`, `product_id`, `title_snapshot`, `cover_url`, `total_amount`, `status`,
                           `receiver_name`, `receiver_phone`, `receiver_address`,
                           `pay_time`, `ship_time`, `finish_time`, `create_time`) VALUES
-  (301, 'O202611290001', 1, 2, 199.00, 'UNPAID',  '李同学', '13800008888', '某大学东区 3 栋 201', NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 30 MINUTE)),
-  (302, 'O202611280002', 1, 3, 150.00, 'PAID',    '李同学', '13800008888', '某大学东区 3 栋 201', DATE_SUB(NOW(), INTERVAL 2 DAY), NULL, NULL, DATE_SUB(NOW(), INTERVAL 2 DAY)),
-  (303, 'O202611270003', 1, 3, 480.00, 'SHIPPED', '李同学', '13800008888', '某大学东区 3 栋 201', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), NULL, DATE_SUB(NOW(), INTERVAL 3 DAY)),
-  (304, 'O202611260004', 1, 3, 60.00,  'FINISHED','李同学', '13800008888', '某大学东区 3 栋 201', DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
-  (305, 'O202611250005', 2, 1, 42.00,  'REVIEWED','王同学', '13800008889', '某大学东区 5 栋 108', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY));
-
-INSERT INTO `order_item` (`order_id`, `product_id`, `title_snapshot`, `price`, `quantity`) VALUES
-  (301, 107, '尤克里里 23 寸 学生入门款',       150.00, 1),
-  (302, 107, '尤克里里 23 寸 学生入门款',       150.00, 1),
-  (303, 104, '捷安特 ATX 二手山地车 车况良好',  480.00, 1),
-  (304, 105, '优衣库 摇粒绒外套 M 码 深灰',      60.00, 1),
-  (305, 108, '考研英语真题 2015-2025 全套',      42.00, 1);
+  (301, 'O202611290001', 1, 2, 107, '尤克里里 23 寸 学生入门款',       '/images/product/mock/p107.jpg', 150.00, 'UNPAID',  '李同学', '13800008888', '某大学东区 3 栋 201', NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 30 MINUTE)),
+  (302, 'O202611280002', 1, 3, 107, '尤克里里 23 寸 学生入门款',       '/images/product/mock/p107.jpg', 150.00, 'PAID',    '李同学', '13800008888', '某大学东区 3 栋 201', DATE_SUB(NOW(), INTERVAL 2 DAY), NULL, NULL, DATE_SUB(NOW(), INTERVAL 2 DAY)),
+  (303, 'O202611270003', 1, 3, 104, '捷安特 ATX 二手山地车 车况良好',  '/images/product/mock/p104.jpg', 480.00, 'SHIPPED', '李同学', '13800008888', '某大学东区 3 栋 201', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), NULL, DATE_SUB(NOW(), INTERVAL 3 DAY)),
+  (304, 'O202611260004', 1, 3, 105, '优衣库 摇粒绒外套 M 码 深灰',      '/images/product/mock/p105.jpg', 60.00,  'FINISHED','李同学', '13800008888', '某大学东区 3 栋 201', DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
+  (305, 'O202611250005', 2, 1, 108, '考研英语真题 2015-2025 全套',      '/images/product/mock/p108.jpg', 42.00,  'REVIEWED','王同学', '13800008889', '某大学东区 5 栋 108', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY));
 
 UPDATE `reservation` SET `order_id` = 302 WHERE `id` = 203;
 

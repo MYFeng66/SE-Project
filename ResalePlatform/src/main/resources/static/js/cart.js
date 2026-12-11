@@ -367,15 +367,22 @@
       });
       if (res.code !== 0) { toast(res.message); return; }
 
+      // 一商品一订单：勾选 N 件会生成 N 笔订单
+      const orderNos = res.data.orderNos || [];
+      const multi = orderNos.length > 1;
       openModal(`
         <h3>下单成功</h3>
-        <p>订单号 <b>${res.data.orderNo}</b>，状态「待付款」。请尽快完成支付。</p>
+        <p>${multi
+          ? `已生成 <b>${orderNos.length}</b> 笔订单（每件商品单独成单），状态「待付款」。`
+          : `订单号 <b>${orderNos[0]}</b>，状态「待付款」。请尽快完成支付。`}</p>
         <div class="modal-foot">
           <button class="btn btn-ghost" id="mBack">返回首页</button>
-          <button class="btn" id="mPay">去支付</button>
+          <button class="btn" id="mPay">${multi ? '查看订单' : '去支付'}</button>
         </div>`);
       $('mBack').onclick = () => (location.href = 'home.html');
-      $('mPay').onclick = () => (location.href = 'order.html?no=' + res.data.orderNo);
+      $('mPay').onclick = () => {
+        location.href = multi ? 'order.html?view=buyer' : 'order.html?no=' + orderNos[0];
+      };
     };
   });
 

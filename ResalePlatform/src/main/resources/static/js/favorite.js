@@ -73,10 +73,11 @@
       return;
     }
     const card = e.target.closest('.row-card');
-    if (card) location.href = 'product.html?id=' + card.dataset.id;
+    if (card) location.href = 'product.html?id=' + card.dataset.id + '&back=favorite.html';
   });
 
-  el.back.addEventListener('click', () => history.length > 1 ? history.back() : (location.href = 'home.html'));
+  // 返回键定级：收藏页挂在个人中心下
+  el.back.addEventListener('click', () => (location.href = 'me.html'));
   el.goHome.addEventListener('click', () => (location.href = 'home.html'));
 
   load();

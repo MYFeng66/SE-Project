@@ -139,7 +139,13 @@
     }
   });
 
-  el.back.addEventListener('click', () => (history.length > 1 ? history.back() : (location.href = 'order.html')));
+  // 返回键定级：评价页 → 对应订单详情 → 订单列表
+  el.back.addEventListener('click', () => {
+    const oq = new URLSearchParams(location.search).get('order');
+    location.href = oq
+      ? 'order.html?no=' + encodeURIComponent(oq) + '&view=buyer'
+      : 'order.html?view=buyer';
+  });
 
   /* ---------- 启动 ---------- */
   loadOrder();

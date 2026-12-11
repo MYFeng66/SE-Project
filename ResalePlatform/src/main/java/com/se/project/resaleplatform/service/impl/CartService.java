@@ -1,9 +1,9 @@
 package com.se.project.resaleplatform.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.CartItem;
 import com.se.project.resaleplatform.entity.Product;
+import com.se.project.resaleplatform.exception.BusinessException;
 import com.se.project.resaleplatform.mapper.CartItemMapper;
 import com.se.project.resaleplatform.mapper.ProductMapper;
 import com.se.project.resaleplatform.service.ICartService;
@@ -15,6 +15,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 购物车实现。
+ */
 @Service
 public class CartService extends ServiceImpl<CartItemMapper, CartItem> implements ICartService {
 
@@ -25,81 +28,102 @@ public class CartService extends ServiceImpl<CartItemMapper, CartItem> implement
     }
 
     @Override
-    public Result listCart() {
+    public List<Map<String, Object>> listCartItems() {
         Long buyerId = UserHolder.requireUserId();
         List<CartItem> items = lambdaQuery()
                 .eq(CartItem::getBuyerId, buyerId)
                 .orderByDesc(CartItem::getCreateTime)
                 .list();
+
+        List<Long> productIds = new ArrayList<>();
+        for (CartItem item : items) {
+            productIds.add(item.getProductId());
+        }
+        Map<Long, Product> productById = new LinkedHashMap<>();
+        if (!productIds.isEmpty()) {
+            for (Product product : productMapper.selectByIds(productIds)) {
+                productById.put(product.getId(), product);
+            }
+        }
+
         List<Map<String, Object>> views = new ArrayList<>();
         for (CartItem item : items) {
-            Product p = productMapper.selectById(item.getProductId());
-            if (p == null || Boolean.TRUE.equals(p.getDeleted())) {
+            Product product = productById.get(item.getProductId());
+            if (product == null) {
                 continue;
             }
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("cartId", item.getId());
-            m.put("productId", p.getId());
-            m.put("title", p.getTitle());
-            m.put("price", p.getPrice());
+            m.put("productId", product.getId());
+            m.put("title", product.getTitle());
+            m.put("price", product.getPrice());
             m.put("quantity", item.getQuantity());
-            m.put("status", p.getStatus());
+            m.put("status", product.getStatus());
             views.add(m);
         }
-        return Result.success(views);
+        return views;
     }
 
     @Override
-    public Result add(Long productId, Integer quantity) {
+    public void addCartItem(Long productId, Integer quantity) {
         Long buyerId = UserHolder.requireUserId();
-        Product p = productMapper.selectById(productId);
-        if (p == null || Boolean.TRUE.equals(p.getDeleted())) {
-            return Result.fail("商品不存在");
+        Product product = productMapper.selectById(productId);
+        if (product == null || Boolean.TRUE.equals(product.getDeleted())) {
+            throw new BusinessException("商品不存在");
         }
-        if (p.getSellerId().equals(buyerId)) {
-            return Result.fail("不能购买自己发布的商品");
+        if (product.getSellerId().equals(buyerId)) {
+            throw new BusinessException("不能购买自己发布的商品");
         }
-        CartItem exist = lambdaQuery()
-                .eq(CartItem::getBuyerId, buyerId)
-                .eq(CartItem::getProductId, productId)
-                .one();
+
+        CartItem exist = byBuyerAndProduct(buyerId, productId);
         if (exist != null) {
             exist.setQuantity(quantity == null ? 1 : quantity);
             updateById(exist);
-            return Result.success();
+            return;
         }
         CartItem item = new CartItem();
         item.setBuyerId(buyerId);
         item.setProductId(productId);
         item.setQuantity(quantity == null ? 1 : quantity);
         save(item);
-        return Result.success();
     }
 
     @Override
-    public Result updateQuantity(Long id, Integer quantity) {
-        CartItem item = getById(id);
-        if (item == null) {
-            return Result.fail("购物车项不存在");
-        }
+    public void updateQuantity(Long id, Integer quantity) {
+        CartItem item = requireCartItem(id);
         if (!item.getBuyerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能操作自己的购物车");
+            throw new BusinessException("只能操作自己的购物车");
         }
         item.setQuantity(quantity == null || quantity < 1 ? 1 : quantity);
         updateById(item);
-        return Result.success();
     }
 
     @Override
-    public Result remove(Long id) {
+    public void removeCartItem(Long id) {
         CartItem item = getById(id);
         if (item == null) {
-            return Result.success();
+            return;
         }
         if (!item.getBuyerId().equals(UserHolder.requireUserId())) {
-            return Result.fail("只能操作自己的购物车");
+            throw new BusinessException("只能操作自己的购物车");
         }
         removeById(id);
-        return Result.success();
+    }
+
+    // ==================== 私有方法 ====================
+
+    private CartItem requireCartItem(Long id) {
+        CartItem item = getById(id);
+        if (item == null) {
+            throw new BusinessException("购物车项不存在");
+        }
+        return item;
+    }
+
+    private CartItem byBuyerAndProduct(Long buyerId, Long productId) {
+        return lambdaQuery()
+                .eq(CartItem::getBuyerId, buyerId)
+                .eq(CartItem::getProductId, productId)
+                .one();
     }
 }

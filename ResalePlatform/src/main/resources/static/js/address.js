@@ -67,13 +67,14 @@
       toast(res.message || '加载失败');
       return;
     }
+    // 按创建先后（addressId 递增）固定位置，避免后端「默认在前」的排序导致设为默认后置顶
     cache = (res.data || []).map((a) => ({
       addressId: a.addressId,
       name: a.receiverName,
       phone: a.receiverPhone,
       address: a.receiverAddress,
       isDefault: !!a.isDefault,
-    }));
+    })).sort((a, b) => Number(b.addressId) - Number(a.addressId));
     render();
   }
 
@@ -188,7 +189,8 @@
 
   el.btnAdd.addEventListener('click', () => openForm(null));
   el.addFirst.addEventListener('click', () => openForm(null));
-  el.back.addEventListener('click', () => history.length > 1 ? history.back() : (location.href = 'me.html'));
+  // 返回键定级：地址管理挂在个人中心下
+  el.back.addEventListener('click', () => (location.href = 'me.html'));
 
   load();
 })();

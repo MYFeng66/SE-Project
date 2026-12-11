@@ -194,7 +194,10 @@ CREATE TABLE `order_info` (
   `order_no`         VARCHAR(24)     NOT NULL                COMMENT '业务单号',
   `buyer_id`         BIGINT UNSIGNED NOT NULL                COMMENT '买家 user.id',
   `seller_id`        BIGINT UNSIGNED NOT NULL                COMMENT '卖家 user.id',
-  `total_amount`     DECIMAL(10,2)   NOT NULL                COMMENT '订单总额',
+  `product_id`       BIGINT UNSIGNED NOT NULL                COMMENT '商品 id',
+  `title_snapshot`   VARCHAR(60)     NOT NULL                COMMENT '下单时标题快照',
+  `cover_url`        VARCHAR(255)             DEFAULT NULL   COMMENT '下单时首图快照',
+  `total_amount`     DECIMAL(10,2)   NOT NULL                COMMENT '订单总额（一单一商品，即成交价）',
   `status`           VARCHAR(20)     NOT NULL DEFAULT 'UNPAID' COMMENT 'UNPAID/PAID/SHIPPED/FINISHED/TO_REVIEW/REVIEWED/CANCELLED/REFUNDING/REFUNDED',
   `receiver_name`    VARCHAR(30)     NOT NULL                COMMENT '收货人',
   `receiver_phone`   VARCHAR(20)     NOT NULL                COMMENT '收货电话',
@@ -205,29 +208,17 @@ CREATE TABLE `order_info` (
   `finish_time`      DATETIME                 DEFAULT NULL   COMMENT '完成时间',
   `cancel_time`      DATETIME                 DEFAULT NULL   COMMENT '取消时间',
   `cancel_reason`    VARCHAR(200)             DEFAULT NULL   COMMENT '取消原因',
+  `buyer_deleted`    TINYINT(1)      NOT NULL DEFAULT 0      COMMENT '买家已删除（软删）',
+  `seller_deleted`   TINYINT(1)      NOT NULL DEFAULT 0      COMMENT '卖家已删除（软删）',
   `create_time`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_order_no` (`order_no`),
   UNIQUE KEY `uk_buyer_request` (`buyer_id`, `request_id`),
   KEY `idx_buyer_status` (`buyer_id`, `status`),
-  KEY `idx_seller_status` (`seller_id`, `status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单表（uk_buyer_request 承担支付幂等）';
-
-DROP TABLE IF EXISTS `order_item`;
-CREATE TABLE `order_item` (
-  `id`             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `order_id`       BIGINT UNSIGNED NOT NULL                COMMENT '订单 id',
-  `product_id`     BIGINT UNSIGNED NOT NULL                COMMENT '商品 id',
-  `title_snapshot` VARCHAR(60)     NOT NULL                COMMENT '下单时标题快照',
-  `cover_url`      VARCHAR(255)             DEFAULT NULL   COMMENT '下单时首图快照',
-  `price`          DECIMAL(10,2)   NOT NULL                COMMENT '成交单价',
-  `quantity`       INT             NOT NULL DEFAULT 1      COMMENT '数量',
-  `create_time`    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (`id`),
-  KEY `idx_order` (`order_id`),
+  KEY `idx_seller_status` (`seller_id`, `status`),
   KEY `idx_product` (`product_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单明细表（存下单时快照）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单表（一单一商品；uk_buyer_request 承担支付幂等）';
 
 DROP TABLE IF EXISTS `cart_item`;
 CREATE TABLE `cart_item` (

@@ -395,15 +395,16 @@
       });
       if (res.code !== 0) { toast(res.message); return; }
 
+      const orderNo = (res.data.orderNos || [])[0];
       openModal(`
         <h3>下单成功</h3>
-        <p>订单号 <b>${res.data.orderNo}</b>，状态「待付款」。请尽快完成支付。</p>
+        <p>订单号 <b>${orderNo}</b>，状态「待付款」。请尽快完成支付。</p>
         <div class="modal-foot">
           <button class="btn btn-ghost" id="mBack">返回首页</button>
           <button class="btn" id="mPay">去支付</button>
         </div>`);
       $('mBack').onclick = () => (location.href = 'home.html');
-      $('mPay').onclick = () => (location.href = 'order.html?no=' + res.data.orderNo);
+      $('mPay').onclick = () => (location.href = 'order.html?no=' + orderNo);
     };
   }
 
@@ -527,9 +528,15 @@
     if (currentProduct.sellerId != null) q.push('sellerId=' + encodeURIComponent(currentProduct.sellerId));
     if (currentProduct.seller) q.push('seller=' + encodeURIComponent(currentProduct.seller));
     if (!q.length) return;
+    // back 参数：卖家主页的返回键回到本商品详情（层级：商品详情 → 卖家主页）
+    q.push('back=' + encodeURIComponent('product.html?id=' + currentProduct.id));
     location.href = 'seller.html?' + q.join('&');
   });
-  el.back.addEventListener('click', () => history.length > 1 ? history.back() : (location.href = 'home.html'));
+  // 返回键定级：优先按入口传入的 back 参数回到上一层，缺省回首页
+  el.back.addEventListener('click', () => {
+    const b = new URLSearchParams(location.search).get('back');
+    location.href = b && /^[a-z]+\.html(\?[^\s]*)?$/.test(b) ? b : 'home.html';
+  });
 
   /* ---------- 启动 ---------- */
   const res = await api.getProduct(id);

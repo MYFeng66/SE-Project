@@ -73,6 +73,22 @@
 
   const fmt = (t) => (t || '').replace('T', ' ').slice(0, 16);
 
+  /* 删除订单：列表与详情共用确认流程；onDone 缺省返回列表 */
+  function confirmDelete(no, onDone) {
+    openModal(`<h3>删除订单</h3>
+      <p>删除后该订单将从你的${view === 'seller' ? '卖出' : '买到'}列表中隐藏，交易记录仍保留在平台，对方不受影响。</p>
+      <div class="modal-foot"><button class="btn btn-ghost" id="mC">再想想</button><button class="btn" id="mOk">确认删除</button></div>`);
+    $('mC').onclick = closeModal;
+    $('mOk').onclick = async () => {
+      closeModal();
+      const res = await api.deleteOrder(no);
+      if (res.code !== 0) { toast(res.message); return; }
+      toast('订单已删除');
+      if (onDone) onDone();
+      else location.href = 'order.html?view=' + view;
+    };
+  }
+
   /* ==================== 列表 ==================== */
   function syncSeg() {
     if (!seg) return;
@@ -116,6 +132,11 @@
       return 'purple';
     };
 
+    // 可删除的终态：买家 4 种、卖家 2 种（与详情页操作栏一致）
+    const canDelete = (s) => (view === 'seller'
+      ? (s === 'CANCELLED' || s === 'REFUNDED')
+      : (s === 'CANCELLED' || s === 'FINISHED' || s === 'REVIEWED' || s === 'REFUNDED'));
+
     const rows = list.map((o) => `
       <div class="row-card" data-no="${o.orderNo}" style="cursor:pointer">
         <div class="row-main">
@@ -129,6 +150,10 @@
             <div class="row-price">¥${o.price}</div>
           </div>
         </div>
+        ${canDelete(o.status) ? `
+        <div class="row-actions">
+          <button class="btn-s" data-del="${o.orderNo}">删除订单</button>
+        </div>` : ''}
       </div>`).join('');
 
     scrollEl.innerHTML = `<div class="list" style="padding-top:8px">${rows}</div>`;
@@ -136,6 +161,13 @@
       n.addEventListener('click', () => {
         location.href = 'order.html?view=' + view + '&no=' + n.dataset.no;
       });
+      const del = n.querySelector('[data-del]');
+      if (del) {
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          confirmDelete(del.dataset.del, renderList);
+        });
+      }
     });
   }
 
@@ -161,19 +193,31 @@
     el.sMain.textContent = statusText(detail.status);
     el.sSub.textContent = tipText(detail.status);
 
-    el.goodsList.innerHTML = items.map((it) => `
-      <div class="row-card" style="margin-bottom:8px">
+    // 商品卡片可点：跳商品详情（详情接口 items 里带 productId）
+    el.goodsList.innerHTML = items.map((it) => {
+      const clickable = it.productId != null;
+      return `
+      <div class="row-card"${clickable ? ` data-pid="${it.productId}" style="margin-bottom:8px;cursor:pointer"` : ' style="margin-bottom:8px"'}>
         <div class="order-goods">
           <div class="row-thumb">${it.cover ? `<img src="${it.cover}" alt="">` : '📦'}</div>
           <div class="cart-info">
             <div class="row-title">${it.title}</div>
             <div class="row-sub"><span>×${it.quantity}</span></div>
           </div>
-          <div class="row-price">¥${it.price}</div>
+          <div class="row-price">¥${it.price}${clickable ? '<span style="margin-left:6px;color:var(--c-text-2,#999)">›</span>' : ''}</div>
         </div>
-      </div>`).join('') || `<div class="row-card"><div class="order-goods">
+      </div>`;
+    }).join('') || `<div class="row-card"><div class="order-goods">
         <div class="row-thumb">📦</div><div class="cart-info">
         <div class="row-title">${first.title || '订单商品'}</div></div></div></div>`;
+
+    el.goodsList.querySelectorAll('.row-card[data-pid]').forEach((n) => {
+      n.addEventListener('click', () => {
+        // back 参数：商品详情页的返回键回到本订单详情（层级：订单详情 → 商品详情）
+        location.href = 'product.html?id=' + n.dataset.pid +
+          '&back=' + encodeURIComponent('order.html?no=' + orderNo + '&view=' + view);
+      });
+    });
 
     el.rName.textContent = (detail.receiverName || '—') + ' · ' + (detail.receiverPhone || '—');
     el.rAddr.textContent = detail.receiverAddress || '—';
@@ -196,6 +240,8 @@
         acts.push({ k: 'wait', t: '等待买家确认收货', disabled: true });
       } else if (o.status === 'REFUNDING') {
         acts.push({ k: 'wait', t: '买家申请退款中', disabled: true });
+      } else if (o.status === 'CANCELLED' || o.status === 'REFUNDED') {
+        acts.push({ k: 'delete', t: '删除订单' });
       } else {
         acts.push({ k: 'wait', t: '订单已结束', disabled: true });
       }
@@ -209,11 +255,12 @@
       acts.push({ k: 'refund', t: '申请退款' });
       acts.push({ k: 'receive', t: '确认收货', primary: true });
     } else if (o.status === 'FINISHED') {
+      acts.push({ k: 'delete', t: '删除订单' });
       acts.push({ k: 'review', t: '去评价', primary: true });
     } else if (o.status === 'REFUNDING') {
       acts.push({ k: 'wait', t: '退款处理中', disabled: true });
     } else {
-      acts.push({ k: 'wait', t: '订单已结束', disabled: true });
+      acts.push({ k: 'delete', t: '删除订单' });
     }
 
     el.actionFoot.innerHTML = acts.map((a) => `
@@ -333,12 +380,17 @@
         toast('订单已取消');
         await renderDetail();
       };
+      return;
+    }
+
+    if (act === 'delete') {
+      confirmDelete(orderNo);
     }
   });
 
+  // 返回键定级：详情 → 列表 → 个人中心，永不回退浏览器历史（避免列表/详情互相嵌套）
   el.back.addEventListener('click', () => {
-    if (orderNo) location.href = 'order.html?view=' + view;
-    else history.length > 1 ? history.back() : (location.href = 'me.html');
+    location.href = orderNo ? 'order.html?view=' + view : 'me.html';
   });
 
   /* ==================== 启动 ==================== */

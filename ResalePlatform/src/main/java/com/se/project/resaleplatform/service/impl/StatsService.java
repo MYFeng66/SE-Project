@@ -1,9 +1,9 @@
 package com.se.project.resaleplatform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.se.project.resaleplatform.dto.query.AdminLogQuery;
-import com.se.project.resaleplatform.dto.Result;
 import com.se.project.resaleplatform.entity.OperationLog;
 import com.se.project.resaleplatform.entity.OrderInfo;
 import com.se.project.resaleplatform.entity.Product;
@@ -19,7 +19,13 @@ import com.se.project.resaleplatform.mapper.ReservationMapper;
 import com.se.project.resaleplatform.mapper.ReviewMapper;
 import com.se.project.resaleplatform.mapper.UserMapper;
 import com.se.project.resaleplatform.service.IStatsService;
+import com.se.project.resaleplatform.utils.OrderStatus;
+import com.se.project.resaleplatform.utils.PageConstants;
+import com.se.project.resaleplatform.utils.ProductStatus;
+import com.se.project.resaleplatform.utils.ReportStatus;
+import com.se.project.resaleplatform.utils.ReservationStatus;
 import com.se.project.resaleplatform.utils.UserHolder;
+import com.se.project.resaleplatform.utils.UserStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -30,6 +36,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 统计与操作日志实现。
+ */
 @Service
 public class StatsService implements IStatsService {
 
@@ -54,31 +63,33 @@ public class StatsService implements IStatsService {
     }
 
     @Override
-    public Result sellerStats() {
+    public Map<String, Object> sellerStats() {
         Long userId = UserHolder.requireUserId();
 
         List<Long> productIds = new ArrayList<>();
-        for (Product p : productMapper.selectList(new LambdaQueryWrapper<Product>()
+        for (Product product : productMapper.selectList(new LambdaQueryWrapper<Product>()
                 .eq(Product::getSellerId, userId).eq(Product::getDeleted, false))) {
-            productIds.add(p.getId());
+            productIds.add(product.getId());
         }
 
         long onSale = productMapper.selectCount(new LambdaQueryWrapper<Product>()
-                .eq(Product::getSellerId, userId).eq(Product::getStatus, "PUBLISHED"));
+                .eq(Product::getSellerId, userId).eq(Product::getStatus, ProductStatus.PUBLISHED));
         long reservations = productIds.isEmpty() ? 0
                 : reservationMapper.selectCount(new LambdaQueryWrapper<Reservation>()
-                .in(Reservation::getProductId, productIds).eq(Reservation::getStatus, "WAITING"));
+                .in(Reservation::getProductId, productIds).eq(Reservation::getStatus, ReservationStatus.WAITING));
         long toShip = orderMapper.selectCount(new LambdaQueryWrapper<OrderInfo>()
-                .eq(OrderInfo::getSellerId, userId).eq(OrderInfo::getStatus, "PAID"));
+                .eq(OrderInfo::getSellerId, userId).eq(OrderInfo::getStatus, OrderStatus.PAID));
         long finished = orderMapper.selectCount(new LambdaQueryWrapper<OrderInfo>()
-                .eq(OrderInfo::getSellerId, userId).in(OrderInfo::getStatus, "FINISHED", "REVIEWED"));
+                .eq(OrderInfo::getSellerId, userId)
+                .in(OrderInfo::getStatus, OrderStatus.FINISHED, OrderStatus.REVIEWED));
+
         List<Review> reviews = reviewMapper.selectList(new LambdaQueryWrapper<Review>()
                 .eq(Review::getSellerId, userId).eq(Review::getDeleted, false));
         BigDecimal avg = BigDecimal.ZERO;
         if (!reviews.isEmpty()) {
             int sum = 0;
-            for (Review r : reviews) {
-                sum += r.getRating() == null ? 0 : r.getRating();
+            for (Review review : reviews) {
+                sum += review.getRating() == null ? 0 : review.getRating();
             }
             avg = BigDecimal.valueOf(sum).divide(BigDecimal.valueOf(reviews.size()), 1, RoundingMode.HALF_UP);
         }
@@ -89,47 +100,48 @@ public class StatsService implements IStatsService {
         data.put("toShip", toShip);
         data.put("finished", finished);
         data.put("avgRating", avg);
-        return Result.success(data);
+        return data;
     }
 
     @Override
-    public Result adminStats() {
+    public Map<String, Object> adminStats() {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("pendingProducts", productMapper.selectCount(new LambdaQueryWrapper<Product>()
-                .eq(Product::getStatus, "PENDING")));
+                .eq(Product::getStatus, ProductStatus.PENDING)));
         data.put("rejected", productMapper.selectCount(new LambdaQueryWrapper<Product>()
                 .isNotNull(Product::getRejectReason)));
         data.put("reportsHandled", reportMapper.selectCount(new LambdaQueryWrapper<Report>()
-                .eq(Report::getStatus, "HANDLED")));
+                .eq(Report::getStatus, ReportStatus.HANDLED)));
         data.put("bannedUsers", userMapper.selectCount(new LambdaQueryWrapper<User>()
-                .eq(User::getAccountStatus, "BANNED")));
-        return Result.success(data);
+                .eq(User::getAccountStatus, UserStatus.BANNED)));
+        return data;
     }
 
     @Override
-    public Result logs(AdminLogQuery query) {
+    public IPage<Map<String, Object>> pageLogs(AdminLogQuery query) {
         Long operatorId = query.getOperatorId();
         String type = query.getType();
-        int p = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
-        int s = query.getSize() == null || query.getSize() < 1 ? 20 : Math.min(query.getSize(), 50);
-        Page<OperationLog> result = new Page<>(p, s);
+        int page = query.getPage() == null || query.getPage() < 1 ? 1 : query.getPage();
+        int size = query.getSize() == null || query.getSize() < 1
+                ? PageConstants.DEFAULT_PAGE_SIZE
+                : Math.min(query.getSize(), PageConstants.MAX_PAGE_SIZE);
         LambdaQueryWrapper<OperationLog> qw = new LambdaQueryWrapper<OperationLog>()
                 .eq(operatorId != null, OperationLog::getOperatorId, operatorId)
                 .eq(StringUtils.hasText(type), OperationLog::getOperateType, type)
                 .orderByDesc(OperationLog::getOperateTime);
-        logMapper.selectPage(result, qw);
+        return logMapper.selectPage(new Page<>(page, size), qw).convert(this::buildLogView);
+    }
 
-        List<Map<String, Object>> list = new ArrayList<>();
-        for (OperationLog l : result.getRecords()) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("operatorId", l.getOperatorId());
-            m.put("operatorRole", l.getOperatorRole());
-            m.put("operateType", l.getOperateType());
-            m.put("targetId", l.getTargetId());
-            m.put("result", l.getResult());
-            m.put("operateTime", l.getOperateTime());
-            list.add(m);
-        }
-        return Result.success(list, result.getTotal());
+    // ==================== 私有方法 ====================
+
+    private Map<String, Object> buildLogView(OperationLog log) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("operatorId", log.getOperatorId());
+        m.put("operatorRole", log.getOperatorRole());
+        m.put("operateType", log.getOperateType());
+        m.put("targetId", log.getTargetId());
+        m.put("result", log.getResult());
+        m.put("operateTime", log.getOperateTime());
+        return m;
     }
 }

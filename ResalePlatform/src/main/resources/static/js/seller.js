@@ -39,7 +39,11 @@
   function closeModal() { el.mask.classList.remove('show'); }
   el.mask.addEventListener('click', (e) => { if (e.target === el.mask) closeModal(); });
 
-  el.back.addEventListener('click', () => history.length > 1 ? history.back() : (location.href = 'home.html'));
+  // 返回键定级：优先按入口传入的 back 参数回到上一层（通常是商品详情），缺省回首页
+  el.back.addEventListener('click', () => {
+    const b = new URLSearchParams(location.search).get('back');
+    location.href = b && /^[a-z]+\.html(\?[^\s]*)?$/.test(b) ? b : 'home.html';
+  });
   el.goHome.addEventListener('click', () => (location.href = 'home.html'));
 
   if (!sellerId && !seller) {
@@ -178,7 +182,8 @@
       return;
     }
     const card = e.target.closest('.card');
-    if (card) location.href = 'product.html?id=' + card.dataset.id;
+    if (card) location.href = 'product.html?id=' + card.dataset.id +
+      '&back=' + encodeURIComponent('seller.html' + location.search);
   });
 
   (async function load() {
