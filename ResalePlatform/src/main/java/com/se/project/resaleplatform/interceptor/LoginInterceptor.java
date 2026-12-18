@@ -28,6 +28,7 @@ public class LoginInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        UserHolder.remove();
         String token = resolveToken(request);
         String uri = request.getRequestURI();
 
@@ -38,17 +39,27 @@ public class LoginInterceptor implements HandlerInterceptor {
 
         String key = RedisConstants.TOKEN_KEY + token;
         String value = redis.opsForValue().get(key);
-        if (value == null) {
+        if (!StringUtils.hasText(value)) {
             return true;
         }
 
         String[] parts = value.split(":");
-        Long userId = Long.valueOf(parts[0]);
+        Long userId;
+        try {
+            userId = Long.valueOf(parts[0]);
+        } catch (NumberFormatException e) {
+            return true;
+        }
         String role = parts.length > 1 ? parts[1] : Role.USER;
         UserHolder.set(userId, role, token);
         redis.expire(key, Duration.ofMinutes(RedisConstants.TOKEN_TTL_MINUTES));
 
-        checkRole(uri, role);
+        try {
+            checkRole(uri, role);
+        } catch (RuntimeException e) {
+            UserHolder.remove();
+            throw e;
+        }
         return true;
     }
 

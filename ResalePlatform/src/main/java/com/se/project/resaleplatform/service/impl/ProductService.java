@@ -179,6 +179,10 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
     @Override
     public void toggleFavorite(Long productId) {
         Long userId = UserHolder.requireUserId();
+        Product product = getById(productId);
+        if (product == null || Boolean.TRUE.equals(product.getDeleted())) {
+            throw new BusinessException("商品不存在或已下架");
+        }
         Favorite favorite = byUserAndProduct(userId, productId);
         if (favorite == null) {
             Favorite newFavorite = new Favorite();
@@ -252,6 +256,8 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
         product.setStatus(ProductStatus.DELETED);
         updateById(product);
         recordChange(id, null, ProductStatus.DELETED, admin ? "管理员删除" : "卖家删除");
+        closeReservations(id, "商品已删除");
+        cancelUnpaidOrders(id, "商品已删除");
     }
 
     // ==================== 卖家：状态流转 ====================
@@ -300,12 +306,15 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
             throw new BusinessException("只能操作自己发布的内容");
         }
         String before = product.getStatus();
+        if (!ProductStatus.PUBLISHED.equals(before) && !ProductStatus.SOLD_OUT.equals(before)) {
+            throw new BusinessException("只有已发布或已售罄的商品可以下架");
+        }
         product.setStatus(ProductStatus.OFFLINE);
         updateById(product);
         recordChange(id, before, ProductStatus.OFFLINE, "下架");
 
         int cancelledReservations = closeReservations(id, "商品已下架");
-        int cancelledOrders = cancelUnpaidOrders(id);
+        int cancelledOrders = cancelUnpaidOrders(id, "商品已下架");
         Map<String, Object> data = statusOf(id);
         data.put("cancelledReservations", cancelledReservations);
         data.put("cancelledOrders", cancelledOrders);
@@ -567,13 +576,13 @@ public class ProductService extends ServiceImpl<ProductMapper, Product> implemen
     }
 
     /** 取消商品关联的待付款订单，返回取消数量。 */
-    private int cancelUnpaidOrders(Long productId) {
+    private int cancelUnpaidOrders(Long productId, String reason) {
         List<OrderInfo> orders = orderMapper.selectList(new LambdaQueryWrapper<OrderInfo>()
                 .eq(OrderInfo::getProductId, productId)
                 .eq(OrderInfo::getStatus, OrderStatus.UNPAID));
         for (OrderInfo order : orders) {
             order.setStatus(OrderStatus.CANCELLED);
-            order.setCancelReason("商品已下架");
+            order.setCancelReason(reason);
             order.setCancelTime(LocalDateTime.now());
             orderMapper.updateById(order);
         }
